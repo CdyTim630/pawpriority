@@ -1,0 +1,95 @@
+{
+  "_note": "標準答案。班表可以有多種排法，所以只比 values、unscheduled 和違規數 0，不比誰帶誰。",
+  "schedules": {
+    "base": {
+      "values": {
+        "longest_wait_unwalked": 0,
+        "dogs_out": 11,
+        "corridor_clears": 0,
+        "long_waiters_first": 129
+      },
+      "unscheduled": {
+        "8": "health_paused"
+      },
+      "best_question_rule_id": null
+    },
+    "no_mei": {
+      "values": {
+        "longest_wait_unwalked": 4,
+        "dogs_out": 10,
+        "corridor_clears": 0,
+        "long_waiters_first": 116
+      },
+      "unscheduled": {
+        "8": "health_paused",
+        "12": "not_enough_slots"
+      },
+      "best_question_rule_id": null
+    },
+    "no_seniors": {
+      "values": {
+        "longest_wait_unwalked": 13,
+        "dogs_out": 8,
+        "corridor_clears": 0,
+        "long_waiters_first": 98
+      },
+      "unscheduled": {
+        "3": "no_senior",
+        "8": "health_paused",
+        "11": "no_senior",
+        "12": "not_enough_slots"
+      },
+      "best_question_rule_id": 6
+    },
+    "acai_sick": {
+      "values": {
+        "longest_wait_unwalked": 0,
+        "dogs_out": 9,
+        "corridor_clears": 0,
+        "long_waiters_first": 138
+      },
+      "unscheduled": {
+        "8": "health_paused",
+        "9": "health_paused",
+        "10": "health_paused"
+      },
+      "best_question_rule_id": null
+    }
+  },
+  "hospitals": {
+    "2027-01-09T09:45:00+08:00": [
+      {
+        "id": 2,
+        "open_now": true,
+        "km": 1.5
+      },
+      {
+        "id": 3,
+        "open_now": true,
+        "km": 2.9
+      },
+      {
+        "id": 1,
+        "open_now": false,
+        "km": 0.8
+      }
+    ],
+    "2027-01-08T11:00:00+08:00": [
+      {
+        "id": 1,
+        "open_now": true,
+        "km": 0.8
+      },
+      {
+        "id": 2,
+        "open_now": true,
+        "km": 1.5
+      },
+      {
+        "id": 3,
+        "open_now": true,
+        "km": 2.9
+      }
+    ]
+  }
+}

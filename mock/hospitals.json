@@ -1,0 +1,9 @@
+{
+  "_note": "全部虛構：名稱、座標、電話都不是真的。示範模式不得真的撥號。正式版要換成收容所核可的名單。weekday：0 是星期一。",
+  "shelter": {"name": "示範動物之家", "lat": 25.0000, "lng": 121.5000, "duty_phone": "00-0000-0000"},
+  "hospitals": [
+    {"id": 1, "name": "示範動物醫院 A", "lat": 25.0060, "lng": 121.5040, "phone": "00-0000-0001", "is_24h": false, "open": "10:00", "close": "20:00", "closed_weekdays": [5, 6]},
+    {"id": 2, "name": "示範動物醫院 B", "lat": 25.0130, "lng": 121.4950, "phone": "00-0000-0002", "is_24h": false, "open": "09:00", "close": "21:00", "closed_weekdays": [6]},
+    {"id": 3, "name": "示範動物醫院 C（24 小時）", "lat": 24.9800, "lng": 121.5180, "phone": "00-0000-0003", "is_24h": true, "open": null, "close": null, "closed_weekdays": []}
+  ]
+}

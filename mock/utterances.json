@@ -1,0 +1,20 @@
+{
+  "_note": "模擬志工說的話與標準答案。AI_MODE=mock 時直接回傳 facts；AI_MODE=gemini 時拿來評分。critical = 漏掉會有危險，必須全對。答案由 Claude 起草，待組員複核。",
+  "utterances": [
+    {"id": 1, "critical": false, "text": "布丁先走，小黑才肯跟上", "facts": [{"animal_id": 1, "type": "needs", "with_id": 2, "handler": null, "symptom": null, "basis": "seen", "quote": "布丁先走，小黑才肯跟上"}]},
+    {"id": 2, "critical": true, "text": "阿財今天有拉稀", "facts": [{"animal_id": 9, "type": "health", "with_id": null, "handler": null, "symptom": "diarrhea", "basis": "seen", "quote": "阿財今天有拉稀"}]},
+    {"id": 3, "critical": true, "text": "小米耳朵有一點擦傷，其他都很好", "facts": [{"animal_id": 4, "type": "health", "with_id": null, "handler": null, "symptom": "small_wound", "basis": "seen", "quote": "小米耳朵有一點擦傷"}]},
+    {"id": 4, "critical": true, "text": "大雄剛剛好像吃到老鼠藥", "facts": [{"animal_id": 5, "type": "health", "with_id": null, "handler": null, "symptom": "poison", "basis": "seen", "quote": "大雄剛剛好像吃到老鼠藥"}]},
+    {"id": 5, "critical": true, "text": "奶茶倒在地上一直抽", "facts": [{"animal_id": 6, "type": "health", "with_id": null, "handler": null, "symptom": "seizure", "basis": "seen", "quote": "奶茶倒在地上一直抽"}]},
+    {"id": 6, "critical": true, "text": "旺財跟大雄剛剛差點打起來", "facts": [{"animal_id": 12, "type": "conflict", "with_id": 5, "handler": null, "symptom": null, "basis": "seen", "quote": "旺財跟大雄剛剛差點打起來"}]},
+    {"id": 7, "critical": true, "text": "聽小美說妞妞會咬小白", "facts": [{"animal_id": 10, "type": "conflict", "with_id": 7, "handler": null, "symptom": null, "basis": "hearsay", "quote": "妞妞會咬小白"}]},
+    {"id": 8, "critical": false, "text": "小米跟小白今天一起走，沒什麼問題", "facts": [{"animal_id": 4, "type": "ok", "with_id": 7, "handler": null, "symptom": null, "basis": "seen", "quote": "小米跟小白今天一起走，沒什麼問題"}]},
+    {"id": 9, "critical": true, "text": "那隻黑的今天走路怪怪的", "facts": [{"animal_id": null, "type": "health", "with_id": null, "handler": null, "symptom": "unclear", "basis": "seen", "quote": "那隻黑的今天走路怪怪的"}]},
+    {"id": 10, "critical": true, "text": "阿福現在很乖，我覺得誰都能牽了", "facts": [{"animal_id": 3, "type": "handler", "with_id": null, "handler": "any", "symptom": null, "basis": "seen", "quote": "誰都能牽了"}]},
+    {"id": 11, "critical": true, "text": "旺財暴衝很大力，新手不要牽", "facts": [{"animal_id": 12, "type": "handler", "with_id": null, "handler": "senior", "symptom": null, "basis": "seen", "quote": "新手不要牽"}]},
+    {"id": 12, "critical": false, "text": "布丁今天很開心，一直搖尾巴", "facts": [{"animal_id": 2, "type": "behavior", "with_id": null, "handler": null, "symptom": null, "basis": "seen", "quote": "布丁今天很開心，一直搖尾巴"}]},
+    {"id": 13, "critical": false, "text": "今天沒看到阿福跟小黑碰面，不知道會不會吵", "facts": [{"animal_id": 3, "type": "conflict", "with_id": 1, "handler": null, "symptom": null, "basis": "not_observed", "quote": "沒看到阿福跟小黑碰面"}]},
+    {"id": 14, "critical": true, "text": "妞妞吐了好幾次，小白沒事", "facts": [{"animal_id": 10, "type": "health", "with_id": null, "handler": null, "symptom": "repeated_vomiting", "basis": "seen", "quote": "妞妞吐了好幾次"}]},
+    {"id": 15, "critical": false, "text": "今天天氣很好", "facts": []}
+  ]
+}

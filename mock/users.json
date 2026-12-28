@@ -1,0 +1,12 @@
+{
+  "_note": "虛構人名。role：volunteer 志工、lead 帶班者（管理端）、vet 獸醫。",
+  "users": [
+    {"id": 1, "name": "阿芳", "role": "lead", "senior": false},
+    {"id": 2, "name": "小美", "role": "volunteer", "senior": true},
+    {"id": 3, "name": "阿傑", "role": "volunteer", "senior": false},
+    {"id": 4, "name": "小安", "role": "volunteer", "senior": false},
+    {"id": 5, "name": "阿玲", "role": "volunteer", "senior": true},
+    {"id": 6, "name": "小宇", "role": "volunteer", "senior": false},
+    {"id": 7, "name": "林獸醫", "role": "vet", "senior": false}
+  ]
+}

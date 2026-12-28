@@ -1,0 +1,32 @@
+{
+  "_note": "中型收容所的虛構資料，由 tools/make_medium.py 產生，不要手改。",
+  "users": [
+    {"id": 1, "name": "阿芳", "role": "lead", "senior": false},
+    {"id": 2, "name": "小美", "role": "volunteer", "senior": true},
+    {"id": 3, "name": "阿傑", "role": "volunteer", "senior": false},
+    {"id": 4, "name": "小安", "role": "volunteer", "senior": false},
+    {"id": 5, "name": "阿玲", "role": "volunteer", "senior": true},
+    {"id": 6, "name": "小宇", "role": "volunteer", "senior": false},
+    {"id": 7, "name": "林獸醫", "role": "vet", "senior": false},
+    {"id": 8, "name": "阿凱", "role": "volunteer", "senior": true},
+    {"id": 9, "name": "小蓉", "role": "volunteer", "senior": false},
+    {"id": 10, "name": "阿德", "role": "volunteer", "senior": false},
+    {"id": 11, "name": "小芸", "role": "volunteer", "senior": false},
+    {"id": 12, "name": "阿哲", "role": "volunteer", "senior": false},
+    {"id": 13, "name": "小婷", "role": "volunteer", "senior": true},
+    {"id": 14, "name": "阿翔", "role": "volunteer", "senior": false},
+    {"id": 15, "name": "小潔", "role": "volunteer", "senior": false},
+    {"id": 16, "name": "阿賢", "role": "volunteer", "senior": false},
+    {"id": 17, "name": "小琪", "role": "volunteer", "senior": false},
+    {"id": 18, "name": "阿志", "role": "volunteer", "senior": true},
+    {"id": 19, "name": "小雯", "role": "volunteer", "senior": false},
+    {"id": 20, "name": "阿文", "role": "volunteer", "senior": false},
+    {"id": 21, "name": "小慧", "role": "volunteer", "senior": false},
+    {"id": 22, "name": "阿信", "role": "volunteer", "senior": false},
+    {"id": 23, "name": "小琳", "role": "volunteer", "senior": true},
+    {"id": 24, "name": "阿勝", "role": "volunteer", "senior": false},
+    {"id": 25, "name": "小萍", "role": "volunteer", "senior": false},
+    {"id": 26, "name": "阿成", "role": "volunteer", "senior": false},
+    {"id": 27, "name": "小君", "role": "volunteer", "senior": false}
+  ]
+}

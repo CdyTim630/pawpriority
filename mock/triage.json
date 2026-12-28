@@ -1,0 +1,42 @@
+{
+  "_note": "分級草案，未經獸醫核定。級別與時間取自 Ruys 等 2012 的檢傷分級；血便、血尿、小傷口的歸級與疑似傳染標記是團隊暫定。語言模型只能從 code 挑選，不能自己決定 level。",
+  "approved_by_vet": false,
+  "levels": [
+    {"level": "red", "label": "紅", "see_within_min": 0, "action": "emergency"},
+    {"level": "orange", "label": "橙", "see_within_min": 15, "action": "emergency"},
+    {"level": "yellow", "label": "黃", "see_within_min": 60, "action": "contact_vet_today"},
+    {"level": "green", "label": "綠", "see_within_min": 120, "action": "queue"}
+  ],
+  "symptoms": [
+    {"code": "breathing_difficulty", "label": "喘不過氣", "level": "red", "infectious": false},
+    {"code": "seizure", "label": "抽搐中", "level": "red", "infectious": false},
+    {"code": "heavy_bleeding", "label": "大量出血", "level": "red", "infectious": false},
+    {"code": "unresponsive", "label": "叫不醒", "level": "red", "infectious": false},
+    {"code": "severe_pain", "label": "劇痛", "level": "orange", "infectious": false},
+    {"code": "collapse_weak", "label": "全身無力", "level": "orange", "infectious": false},
+    {"code": "poison", "label": "誤食毒物", "level": "orange", "infectious": false},
+    {"code": "open_fracture", "label": "開放性骨折", "level": "yellow", "infectious": false},
+    {"code": "large_wound", "label": "大傷口", "level": "yellow", "infectious": false},
+    {"code": "black_stool", "label": "黑便", "level": "yellow", "infectious": false},
+    {"code": "bloody_stool", "label": "便中有血", "level": "yellow", "infectious": true},
+    {"code": "repeated_vomiting", "label": "一直吐", "level": "yellow", "infectious": true},
+    {"code": "unclear", "label": "說不清楚或不在表內", "level": "yellow", "infectious": false},
+    {"code": "cough", "label": "咳嗽", "level": "green", "infectious": true},
+    {"code": "occasional_vomiting", "label": "偶爾吐", "level": "green", "infectious": false},
+    {"code": "diarrhea", "label": "拉稀", "level": "green", "infectious": true},
+    {"code": "small_wound", "label": "小傷口、擦傷", "level": "green", "infectious": false},
+    {"code": "mild_pain", "label": "輕微疼痛", "level": "green", "infectious": false},
+    {"code": "itch", "label": "發癢", "level": "green", "infectious": false}
+  ],
+  "follow_ups": [
+    {"symptom": "diarrhea", "question": "有看到血嗎？", "options": [
+      {"label": "有", "set_symptom": "bloody_stool"},
+      {"label": "沒有", "set_symptom": null},
+      {"label": "沒看清楚", "set_symptom": null, "raise_one_level": true}]},
+    {"symptom": "small_wound", "question": "傷口還在流血嗎？", "options": [
+      {"label": "流很多", "set_symptom": "heavy_bleeding"},
+      {"label": "有一點", "set_symptom": null, "raise_one_level": true},
+      {"label": "沒有", "set_symptom": null},
+      {"label": "沒看清楚", "set_symptom": null, "raise_one_level": true}]}
+  ]
+}

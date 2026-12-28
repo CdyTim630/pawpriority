@@ -1,0 +1,51 @@
+{
+  "_note": "第一次打開就沒網路時用的醫院名單。和 mock/hospitals.json 相同，test/places_test.dart 會比對。",
+  "demo_mode": true,
+  "now": "2027-01-09T09:00:00+08:00",
+  "shelter": {
+    "name": "示範動物之家",
+    "lat": 25.0,
+    "lng": 121.5,
+    "duty_phone": "00-0000-0000"
+  },
+  "hospitals": [
+    {
+      "id": 1,
+      "name": "示範動物醫院 A",
+      "lat": 25.006,
+      "lng": 121.504,
+      "phone": "00-0000-0001",
+      "is_24h": false,
+      "open": "10:00",
+      "close": "20:00",
+      "closed_weekdays": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": 2,
+      "name": "示範動物醫院 B",
+      "lat": 25.013,
+      "lng": 121.495,
+      "phone": "00-0000-0002",
+      "is_24h": false,
+      "open": "09:00",
+      "close": "21:00",
+      "closed_weekdays": [
+        6
+      ]
+    },
+    {
+      "id": 3,
+      "name": "示範動物醫院 C（24 小時）",
+      "lat": 24.98,
+      "lng": 121.518,
+      "phone": "00-0000-0003",
+      "is_24h": true,
+      "open": null,
+      "close": null,
+      "closed_weekdays": []
+    }
+  ]
+}

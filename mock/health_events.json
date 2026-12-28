@@ -1,0 +1,7 @@
+{
+  "_note": "看診案件的起始資料。只要有 released_at 為 null 的案件，那隻狗就不能排進班表。",
+  "health_events": [
+    {"id": 1, "animal_id": 8, "symptoms": ["cough"], "level": "green", "infectious": true, "status": "waiting", "opened_at": "2027-01-07T15:20:00+08:00", "report_quotes": ["豆豆從早上就一直咳"], "released_at": null, "released_by": null},
+    {"id": 2, "animal_id": 10, "symptoms": ["itch"], "level": "green", "infectious": false, "status": "released", "opened_at": "2027-01-02T10:00:00+08:00", "report_quotes": ["妞妞一直抓耳朵"], "released_at": "2027-01-04T11:00:00+08:00", "released_by": 7}
+  ]
+}

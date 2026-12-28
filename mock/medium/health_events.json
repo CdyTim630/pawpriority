@@ -1,0 +1,13 @@
+{
+  "_note": "中型收容所的虛構資料，由 tools/make_medium.py 產生，不要手改。",
+  "health_events": [
+    {"id": 1, "animal_id": 8, "symptoms": ["cough"], "level": "green", "infectious": true, "status": "waiting", "opened_at": "2027-01-07T15:20:00+08:00", "report_quotes": ["豆豆從早上就一直咳"], "released_at": null, "released_by": null},
+    {"id": 2, "animal_id": 10, "symptoms": ["itch"], "level": "green", "infectious": false, "status": "released", "opened_at": "2027-01-02T10:00:00+08:00", "report_quotes": ["妞妞一直抓耳朵"], "released_at": "2027-01-04T11:00:00+08:00", "released_by": 7},
+    {"id": 3, "animal_id": 126, "symptoms": ["cough"], "level": "green", "infectious": true, "status": "waiting", "opened_at": "2027-01-08T10:20:00+08:00", "report_quotes": ["灰灰早上咳了幾聲"], "released_at": null, "released_by": null},
+    {"id": 4, "animal_id": 88, "symptoms": ["itch"], "level": "green", "infectious": false, "status": "waiting", "opened_at": "2027-01-07T11:20:00+08:00", "report_quotes": ["皮皮一直抓耳朵"], "released_at": null, "released_by": null},
+    {"id": 5, "animal_id": 20, "symptoms": ["diarrhea"], "level": "green", "infectious": true, "status": "waiting", "opened_at": "2027-01-08T12:20:00+08:00", "report_quotes": ["紅豆有拉稀"], "released_at": null, "released_by": null},
+    {"id": 6, "animal_id": 69, "symptoms": ["cough"], "level": "green", "infectious": true, "status": "waiting", "opened_at": "2027-01-07T13:20:00+08:00", "report_quotes": ["蘿蔔早上咳了幾聲"], "released_at": null, "released_by": null},
+    {"id": 7, "animal_id": 145, "symptoms": ["itch"], "level": "green", "infectious": false, "status": "waiting", "opened_at": "2027-01-08T14:20:00+08:00", "report_quotes": ["哈哈一直抓耳朵"], "released_at": null, "released_by": null},
+    {"id": 8, "animal_id": 50, "symptoms": ["diarrhea"], "level": "green", "infectious": true, "status": "waiting", "opened_at": "2027-01-07T15:20:00+08:00", "report_quotes": ["木瓜有拉稀"], "released_at": null, "released_by": null}
+  ]
+}

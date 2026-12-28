@@ -1,0 +1,13 @@
+.env
+__pycache__/
+.venv/
+.dart_tool/
+build/
+.DS_Store
+.pytest_cache/
+.flutter-plugins*
+*.iml
+.idea/
+.flutter-config/
+.env.*
+!.env.example

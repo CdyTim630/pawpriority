@@ -1,0 +1,41 @@
+# 啟動：docker compose up -d --build --wait
+name: pawpriority
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: paw
+      POSTGRES_PASSWORD: paw
+      POSTGRES_DB: paw
+    ports:
+      - "127.0.0.1:5433:5432"   # 用 5433，避開電腦上原有的 PostgreSQL
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paw -d paw -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://paw:paw@db:5432/paw
+      MOCK_DIR: /mock
+    ports:
+      - "${API_BIND:-127.0.0.1}:8000:8000"   # 實體手機測試時才改成 0.0.0.0
+    volumes:
+      - ./backend/app:/srv/app:ro
+      - ./mock:/mock:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  db:

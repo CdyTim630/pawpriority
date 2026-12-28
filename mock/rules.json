@@ -1,0 +1,12 @@
+{
+  "_note": "關係圖的線。排班只看 status = active 或 held；pending 不影響班表。",
+  "rules": [
+    {"id": 1, "type": "needs", "animal_id": 1, "with_id": 2, "handler": null, "status": "active", "source": "report", "quote": "布丁先走，小黑才肯跟上", "confirmed_by": 1},
+    {"id": 2, "type": "conflict", "animal_id": 1, "with_id": 3, "handler": null, "status": "active", "source": "report", "quote": "小黑看到阿福就一直吼", "confirmed_by": 1},
+    {"id": 3, "type": "handler", "animal_id": 3, "with_id": null, "handler": "senior", "status": "active", "source": "manual", "quote": null, "confirmed_by": 1},
+    {"id": 4, "type": "conflict", "animal_id": 5, "with_id": 2, "handler": null, "status": "active", "source": "report", "quote": "大雄會去撲布丁", "confirmed_by": 1},
+    {"id": 5, "type": "needs", "animal_id": 6, "with_id": 7, "handler": null, "status": "active", "source": "report", "quote": "奶茶要看到小白才肯出來", "confirmed_by": 1},
+    {"id": 6, "type": "handler", "animal_id": 11, "with_id": null, "handler": "senior", "status": "held", "source": "system_default", "quote": null, "confirmed_by": null},
+    {"id": 7, "type": "needs", "animal_id": 4, "with_id": 7, "handler": null, "status": "pending", "source": "report", "quote": "小米好像跟小白一起比較敢走", "confirmed_by": null}
+  ]
+}
