@@ -1,0 +1,116 @@
+# PawPriority
+
+收容所的照護調度系統。志工用說的回報，AI 聽懂後變成規則，程式算出誰帶哪隻狗，獸醫看到排好的案件。最後都由人決定。
+
+目前是**示範版**，狗、人、醫院和電話都是虛構的，也不會真的撥號。
+
+| 端 | 誰用 | 在哪裡看 |
+|---|---|---|
+| 志工端 | 志工 | iPhone 模擬器裡的 App |
+| 管理端 | 帶班者阿芳 | 瀏覽器 |
+| 獸醫端 | 林獸醫 | 瀏覽器（和管理端同一個網址，選不同身分） |
+
+## 要先裝什麼
+以下步驟在 Mac 上測過。Windows 看[最後面](#windows)。
+
+| 工具 | 用途 |
+|---|---|
+| [OrbStack](https://orbstack.dev) 或 [Docker Desktop](https://www.docker.com/products/docker-desktop/) | 跑後端和資料庫 |
+| [Flutter](https://docs.flutter.dev/get-started/install) 3.47 以上 | 跑 App 和網頁 |
+| Chrome | 看網頁 |
+| Xcode（要含 iOS 模擬器） | 跑志工端，只看網頁可以不裝 |
+
+這個 repo 是私人的，要先請 repo 擁有者把你的 GitHub 帳號加進來，才下載得到。
+
+## 第一次跑
+
+**1. 下載**
+```bash
+git clone https://github.com/CdyTim630/pawpriority.git
+cd pawpriority
+```
+
+**2. 啟動後端**（先打開 OrbStack 或 Docker Desktop；第一次要下載，會比較久）
+```bash
+docker compose up -d --build --wait
+```
+打開 <http://localhost:8000/health> 有回應就是成功。示範資料和第一版班表會自動放好。
+
+**3. 開網頁**（管理端和獸醫端）
+```bash
+tools/flutter.sh staff_web run -d chrome --web-port 8080
+```
+
+**4. 開志工端**（另開一個終端機視窗，一樣先 `cd pawpriority`）
+```bash
+open -a Simulator
+tools/flutter.sh volunteer_app run
+```
+問你要用哪個裝置時，選 iPhone。
+
+請用 `tools/flutter.sh`，不要直接打 `flutter`，否則專案放在桌面時 iPhone 版可能編譯失敗。
+
+## 試試看
+不用任何金鑰就能走完，這時 AI 用的是事先寫好的答案。
+
+1. 手機選**阿傑**，按中間的麥克風，挑「阿財今天有拉稀」送出，再回答「沒有」。
+2. 網頁選**阿芳**，班表會提醒要重排。按「重排」，看完變動後按「發布給志工」。
+3. 手機換成**小安**，按右上角「急件」，3 秒後會通知帶班者。接著選大雄，沒看到就按「是別隻」。網頁會跳出警示。
+4. 網頁換成**林獸醫**，大雄排在案件第一個。打開豆豆，先按「開始看診」，再按「可以放風」。
+
+想看規模大一點的，在選身分的畫面切到「中型收容所」（150 隻狗）。切換會清掉剛才的操作。
+
+## 常用指令
+```bash
+curl -X POST localhost:8000/api/v1/demo/reset   # 示範資料回到一開始
+docker compose down                             # 關掉後端，資料會留著
+python3 tools/rehearse.py                       # 上台前彩排：示範劇本自動走兩次
+tools/test_backend.sh                           # 後端測試（要裝 uv，後端也要開著）
+tools/test_flutter.sh                           # App 和網頁的測試
+```
+
+## 用真的 AI（選用）
+要自己打字或說話回報時才需要。
+
+1. 到 [Google AI Studio](https://aistudio.google.com/apikey) 申請自己的 Gemini 金鑰，按複製。
+2. 執行 `tools/set_ai_key.sh gemini`，它會把剪貼簿的金鑰存進 `.env`，不會顯示出來。
+3. 打開 `.env`，把 `AI_MODE=mock` 改成 `AI_MODE=gemini`。
+4. 執行 `docker compose up -d --wait`。
+
+Gemini 失敗時可以自動改用 Groq：複製 Groq 金鑰後，執行 `tools/set_ai_key.sh groq`，再做一次第 4 步。
+
+- **金鑰不要傳到 GitHub 或群組。** `.env` 已經設定成不會上傳。
+- **只能用虛構資料。** 免費方案的內容可能會被 Google 拿去改進產品。
+
+## 跑不起來
+| 狀況 | 怎麼辦 |
+|---|---|
+| `Cannot connect to the Docker daemon` | OrbStack 或 Docker Desktop 還沒打開 |
+| `port is already allocated` | 8000 或 5433 被別的程式占用，先關掉它 |
+| 畫面說連不上伺服器 | 再跑一次 `docker compose up -d --wait`，確認 <http://localhost:8000/health> 打得開 |
+| 更新程式後，後端出現資料庫錯誤 | `docker compose down -v` 清掉示範資料庫，再重新啟動後端 |
+| 找不到 iPhone | 先跑 `open -a Simulator`，等手機開好再試 |
+
+還是不行的話，用 `docker compose logs api --tail 50` 看後端的錯誤訊息。
+
+## 想改程式
+先看 [CLAUDE.md](CLAUDE.md)，裡面有不能違反的規則和慣例。用 Claude Code 開這個資料夾，它會自動讀。
+
+| 想知道 | 看哪裡 |
+|---|---|
+| 每個畫面和流程 | [docs/1-product.md](docs/1-product.md) |
+| 資料表和 API | [docs/2-data-api.md](docs/2-data-api.md) |
+| AI 怎麼聽懂話 | [docs/3-ai.md](docs/3-ai.md) |
+| 班表怎麼算 | [docs/4-scheduling.md](docs/4-scheduling.md) |
+| 做到哪裡、示範劇本 | [docs/5-milestones.md](docs/5-milestones.md) |
+
+傷病分級表還是草案，沒有獸醫審過；要請獸醫填的是 [docs/獸醫審核表.pdf](docs/獸醫審核表.pdf)。
+
+## Windows
+還沒有在 Windows 上測過，志工端的 iPhone 版也只能在 Mac 上跑。可以試試只開後端和網頁：
+```bash
+docker compose up -d --build --wait
+cd apps/staff_web
+flutter run -d chrome --web-port 8080
+```
+`tools/` 裡的 `.sh` 工具是給 Mac 用的。要用真的 AI，就把 `.env.example` 複製成 `.env`，自己填金鑰。
