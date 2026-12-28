@@ -16,7 +16,7 @@ String joinHeard(String before, String heard) => before.isEmpty ? heard : '$befo
 
 /// 沒連上時存在手機裡的一則回報。
 class SavedReport {
-  SavedReport({required this.clientId, required this.userId, required this.text, this.seconds, this.dogId, this.emergencyId});
+  SavedReport({required this.clientId, required this.userId, required this.text, this.seconds, this.dogId, this.emergencyId, this.loose});
 
   SavedReport.fromJson(Map<String, dynamic> j)
     : clientId = j['client_id'] as String,
@@ -25,12 +25,13 @@ class SavedReport {
       seconds = j['seconds'] as int?,
       dogId = j['dog_id'] as int?,
       emergencyId = j['emergency_id'] as int?,
+      loose = j['loose'] == null ? null : Loose.values.byName(j['loose'] as String),
       reportId = j['report_id'] as int?,
       problem = j['problem'] as String?;
 
   Map<String, Object?> toJson() => {
     'client_id': clientId, 'user_id': userId, 'text': text, 'seconds': seconds, 'dog_id': dogId, //
-    'emergency_id': emergencyId, 'report_id': reportId, 'problem': problem,
+    'emergency_id': emergencyId, 'loose': loose?.name, 'report_id': reportId, 'problem': problem,
   };
 
   /// 重送都用同一個，後端才不會變成兩筆。
@@ -42,6 +43,16 @@ class SavedReport {
   int? seconds;
   final int? dogId;
   final int? emergencyId;
+
+  /// 便便照片的回答；null 是說話回報。
+  final Loose? loose;
+
+  /// 還要留在手機裡的檔案。
+  String? get _file => loose != null && !delivered
+      ? '$clientId.jpg'
+      : seconds != null
+      ? '$clientId.wav'
+      : null;
 
   /// 後端的編號；null 是還沒送到。
   int? reportId;
@@ -90,9 +101,9 @@ class ReportOutbox extends ChangeNotifier {
       if (r.userId == userId) r,
   ];
 
-  /// 存好才回來。錄音存不進手機時會丟出錯誤，這一則就不算存了。
-  Future<void> add(SavedReport r, {Uint8List? wav}) async {
-    if (wav != null) await store.saveSound(r.clientId, wav);
+  /// file 是錄音或照片。存好才回來；存不進手機時會丟出錯誤，這一則就不算存了。
+  Future<void> add(SavedReport r, {Uint8List? file}) async {
+    if (file != null) await store.saveFile(r._file!, file);
     _items.add(r);
     try {
       await _write();
@@ -125,10 +136,7 @@ class ReportOutbox extends ChangeNotifier {
     }
   }
 
-  void _tidy() => store.keepSounds({
-    for (final r in _items)
-      if (r.seconds != null) r.clientId,
-  }).ignore();
+  void _tidy() => store.keepFiles({for (final r in _items) ?r._file}).ignore();
 
   void _schedule() {
     if (_gone) return;
@@ -174,7 +182,7 @@ class ReportOutbox extends ChangeNotifier {
     _changed();
     try {
       if (r.seconds != null) {
-        final wav = await store.sound(r.clientId);
+        final wav = await store.file(r._file!);
         final heard = wav == null ? '' : (await api.transcribe(r.userId, wav)).trim();
         if (heard.isEmpty && r.text.isEmpty) {
           r.problem = '這段錄音聽不出內容，請再說一次。';
@@ -186,7 +194,9 @@ class ReportOutbox extends ChangeNotifier {
         await _save(); // 先記下文字再送，中斷後重送的內容才會一樣
         _tidy();
       }
-      if (r.problem == null) {
+      if (r.loose case final loose?) {
+        await _sendPhoto(r, loose);
+      } else if (r.problem == null) {
         r.reportId = await api.sendReport(r.userId, clientId: r.clientId, text: r.text, hintId: r.dogId, emergencyId: r.emergencyId);
       }
     } on ApiException catch (e) {
@@ -204,6 +214,16 @@ class ReportOutbox extends ChangeNotifier {
     _changed();
     await _save();
     if (r.delivered) await _askResult(r);
+  }
+
+  Future<void> _sendPhoto(SavedReport r, Loose loose) async {
+    final photo = await store.file(r._file!);
+    if (photo == null) {
+      r.problem = '照片不見了，請再拍一張。';
+      return;
+    }
+    r.reportId = await api.sendStoolPhoto(r.userId, clientId: r.clientId, animalId: r.dogId!, loose: loose, photo: photo);
+    _tidy();
   }
 
   void _later(SavedReport r) {

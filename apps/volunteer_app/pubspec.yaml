@@ -10,6 +10,7 @@ dependencies:
   cupertino_icons: ^2.0.0
   flutter:
     sdk: flutter
+  image_picker: ^1.2.4
   path_provider: ^2.1.7
   paw_core:
     path: ../../packages/paw_core

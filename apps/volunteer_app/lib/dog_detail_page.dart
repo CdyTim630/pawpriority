@@ -41,8 +41,8 @@ class _DogDetailPageState extends State<DogDetailPage> {
     }
   }
 
-  Future<void> _report() async {
-    await widget.report(context, a);
+  Future<void> _report({bool photo = false}) async {
+    await widget.report(context, a, photo: photo);
     if (mounted) await _load(); // 剛說的話可能多了一條規則
   }
 
@@ -99,7 +99,7 @@ class _DogDetailPageState extends State<DogDetailPage> {
                         child: NoticeBar(icon: CupertinoIcons.wifi_slash, text: '現在讀不到完整規則，出門前請先問帶班者'),
                       ),
                     const SizedBox(height: 26),
-                    ReportButton(a, onPressed: _report),
+                    ReportButtons(a, onSpeak: _report, onPhoto: () => _report(photo: true)),
                     if (paused != null) ...[const SizedBox(height: 22), const VetDisclaimer()],
                   ],
                 ),
@@ -113,16 +113,36 @@ class _DogDetailPageState extends State<DogDetailPage> {
 }
 
 /// 從某一隻狗開始回報；說「牠」時就知道是誰。
-class ReportButton extends StatelessWidget {
-  const ReportButton(this.dog, {super.key, required this.onPressed});
+class ReportButtons extends StatelessWidget {
+  const ReportButtons(this.dog, {super.key, required this.onSpeak, required this.onPhoto});
   final Animal dog;
-  final VoidCallback onPressed;
+  final VoidCallback onSpeak;
+  final VoidCallback onPhoto;
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    style: FilledButton.styleFrom(backgroundColor: PawColors.tint, foregroundColor: PawColors.primary),
+  Widget build(BuildContext context) {
+    final speak = _button(CupertinoIcons.mic_fill, '回報${dog.name}', onSpeak);
+    final photo = _button(CupertinoIcons.camera_fill, '拍便便', onPhoto);
+    // 字放大時上下排，才不會擠
+    return MediaQuery.textScalerOf(context).scale(1) > 1.2
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [speak, photo])
+        : Row(
+            spacing: 10,
+            children: [
+              Expanded(flex: 5, child: speak),
+              Expanded(flex: 4, child: photo),
+            ],
+          );
+  }
+
+  static Widget _button(IconData icon, String label, VoidCallback onPressed) => FilledButton.icon(
+    style: FilledButton.styleFrom(
+      backgroundColor: PawColors.tint,
+      foregroundColor: PawColors.primary,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+    ),
     onPressed: onPressed,
-    icon: const Icon(CupertinoIcons.mic_fill, size: 24),
-    label: Text('回報${dog.name}', style: const TextStyle(fontSize: 18)),
+    icon: Icon(icon, size: 24),
+    label: Text(label, style: const TextStyle(fontSize: 18)),
   );
 }

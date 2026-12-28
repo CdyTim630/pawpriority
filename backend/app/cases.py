@@ -80,14 +80,15 @@ def entries(db: Session, e: HealthEvent) -> list[Entry]:
         .where(EmergencyAlert.health_event_id == e.id).order_by(EmergencyAlert.id)
     ).all()
     known = [r.text for r, _ in said] + [q.text + q.answer for q, _ in answers]
-    out = [Entry(e.opened_at, None, "note", x) for x in e.report_quotes if not any(x in k for k in known)]
     from_reports = {r.client_id for r, _ in said}
-    out += [Entry(a.created_at, name, "alert", "按下急件") for a, name in presses if a.client_id not in from_reports]
+    out = [Entry(a.created_at, name, "alert", "按下急件") for a, name in presses if a.client_id not in from_reports]
     for r, name in said:
         out.append(Entry(r.created_at, name, "said", r.text))
         if r.disputed:
             out.append(Entry(r.created_at, name, "dispute", "說 AI 聽錯了上面這句，請直接問本人"))
         out += [Entry(r.created_at, who, "answer", f"{q.text}{q.answer}") for q, who in answers if q.report_id == r.id]
+    # 放最後：便便照片的分數和志工的回答同時間，要排在回答後面，清單才看得到開案的原因
+    out += [Entry(e.opened_at, None, "note", x) for x in e.report_quotes if not any(x in k for k in known)]
     return sorted(out, key=lambda x: x.at)
 
 

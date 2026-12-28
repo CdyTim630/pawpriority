@@ -8,6 +8,7 @@ import 'device_store.dart';
 import 'emergency_center.dart';
 import 'emergency_page.dart';
 import 'home_page.dart';
+import 'photo_page.dart';
 import 'report_outbox.dart';
 import 'voice.dart';
 
@@ -19,7 +20,14 @@ Future<void> main() async {
 }
 
 class VolunteerApp extends StatefulWidget {
-  const VolunteerApp({super.key, required this.api, required this.store, required this.bundled, this.voice = MicRecorder.new});
+  const VolunteerApp({
+    super.key,
+    required this.api,
+    required this.store,
+    required this.bundled,
+    this.voice = MicRecorder.new,
+    this.takePhoto = phonePhoto,
+  });
   final PawApi api;
   final DeviceStore store;
 
@@ -28,6 +36,9 @@ class VolunteerApp extends StatefulWidget {
 
   /// 測試時換成假的麥克風。
   final VoiceRecorder Function() voice;
+
+  /// 測試時換成假的相機。
+  final TakePhoto takePhoto;
 
   @override
   State<VolunteerApp> createState() => _VolunteerAppState();
@@ -68,7 +79,7 @@ class _VolunteerAppState extends State<VolunteerApp> {
       roles: const {Role.volunteer},
       subtitle: '選自己的名字，開始今天的照顧',
       onUser: (u) => _center.user = u,
-      homeBuilder: (user) => HomePage(api: widget.api, user: user, voice: widget.voice),
+      homeBuilder: (user) => HomePage(api: widget.api, user: user, voice: widget.voice, takePhoto: widget.takePhoto),
     ),
   );
 }

@@ -150,7 +150,7 @@ class _TaskCard extends StatelessWidget {
                   for (final n in task.notes) CareLine(noteIcon(n.kind), n.text),
                   if (dog.note != null) CareLine(CupertinoIcons.info_circle, dog.note!),
                   const SizedBox(height: 16),
-                  ReportButton(dog, onPressed: () => report(context, dog)),
+                  ReportButtons(dog, onSpeak: () => report(context, dog), onPhoto: () => report(context, dog, photo: true)),
                 ],
               ),
             ),

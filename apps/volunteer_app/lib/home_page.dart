@@ -5,12 +5,13 @@ import 'package:paw_core/paw_core.dart';
 import 'dogs_page.dart';
 import 'ios.dart';
 import 'outbox_page.dart';
+import 'photo_page.dart';
 import 'report_page.dart';
 import 'tasks_page.dart';
 import 'voice.dart';
 
-/// 打開說話回報，帶上目前的狗。
-typedef OpenReport = Future<void> Function(BuildContext context, Animal dog);
+/// 打開說話回報或拍便便，帶上目前的狗。
+typedef OpenReport = Future<void> Function(BuildContext context, Animal dog, {bool photo});
 
 class ChangeSignal extends ChangeNotifier {
   void notify() => notifyListeners();
@@ -20,10 +21,11 @@ class ChangeSignal extends ChangeNotifier {
 const pollEvery = Duration(seconds: 10);
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.api, required this.user, required this.voice});
+  const HomePage({super.key, required this.api, required this.user, required this.voice, required this.takePhoto});
   final PawApi api;
   final PawUser user;
   final VoiceRecorder Function() voice;
+  final TakePhoto takePhoto;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -41,8 +43,14 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  Future<void> _report(BuildContext context, [Animal? dog]) async {
-    await Navigator.of(context).push(raised(ReportPage(api: widget.api, user: widget.user, voice: widget.voice, dog: dog)));
+  Future<void> _report(BuildContext context, [Animal? dog]) =>
+      _open(context, ReportPage(api: widget.api, user: widget.user, voice: widget.voice, dog: dog));
+
+  Future<void> _about(BuildContext context, Animal dog, {bool photo = false}) =>
+      photo ? _open(context, PhotoPage(api: widget.api, user: widget.user, dog: dog, take: widget.takePhoto)) : _report(context, dog);
+
+  Future<void> _open(BuildContext context, Widget page) async {
+    await Navigator.of(context).push(raised(page));
     if (mounted) _reported.notify();
   }
 
@@ -60,8 +68,8 @@ class _HomePageState extends State<HomePage> {
       body: IndexedStack(
         index: _tab,
         children: [
-          TasksPage(api: widget.api, user: widget.user, report: _report, changed: _reported, top: top, leading: leave),
-          DogsPage(api: widget.api, user: widget.user, report: _report, changed: _reported, top: top, leading: leave),
+          TasksPage(api: widget.api, user: widget.user, report: _about, changed: _reported, top: top, leading: leave),
+          DogsPage(api: widget.api, user: widget.user, report: _about, changed: _reported, top: top, leading: leave),
         ],
       ),
       bottomNavigationBar: PawTabBar(tab: _tab, onTab: (i) => setState(() => _tab = i), onMic: () => _report(context)),

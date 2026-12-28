@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>測試時需要連到電腦上的示範伺服器</string>
+	<key>NSCameraUsageDescription</key>
+	<string>拍下便便給獸醫看</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>選一張便便照片給獸醫看</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>用說的回報狗狗狀況，錄音會轉成文字</string>
 	<key>UIApplicationSceneManifest</key>

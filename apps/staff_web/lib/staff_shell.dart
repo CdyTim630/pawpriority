@@ -8,6 +8,7 @@ import 'board_page.dart';
 import 'case_list_page.dart';
 import 'inbox_page.dart';
 import 'roster_page.dart';
+import 'stool_page.dart';
 import 'triage_page.dart';
 
 typedef _Destination = ({IconData icon, String label, Widget page});
@@ -82,6 +83,11 @@ class _StaffShellState extends State<StaffShell> {
     _go('動物名冊');
   }
 
+  void _openCase(int id) {
+    _case.value = id;
+    _go('案件');
+  }
+
   void _openBasis(int? dog) {
     _why.value = dog;
     _go('排班依據');
@@ -105,6 +111,7 @@ class _StaffShellState extends State<StaffShell> {
         label: '案件',
         page: CasesPage(api: widget.api, user: widget.user, open: _case, onDog: _openDog),
       ),
+      (icon: Icons.photo_camera_rounded, label: '便便紀錄', page: StoolPage(api: widget.api, user: widget.user, onCase: _openCase)),
       (icon: Icons.format_list_bulleted_rounded, label: '分級表', page: TriagePage(api: widget.api, user: widget.user)),
     ],
     (icon: Icons.pets_rounded, label: '動物名冊', page: RosterPage(api: widget.api, user: widget.user, dog: _dog)),

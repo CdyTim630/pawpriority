@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import cases, emergencies, profiles, questions, reports, rules, schedules, seed, tasks
+from . import cases, emergencies, profiles, questions, reports, rules, schedules, seed, stool, tasks
 from .config import settings
 from .db import Base, SessionLocal, engine
 from .deps import CurrentUser, Db, demo_only
@@ -31,6 +31,7 @@ async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         if db.scalar(select(Animal.id).limit(1)) is None:
             reset_demo(db)
+        stool.give_up_unfinished(db)  # 要在 reports 之前，照片不用帶班者處理
         reports.give_up_unfinished(db)
     yield
 
@@ -147,4 +148,5 @@ api.include_router(emergencies.router)
 api.include_router(cases.router)
 api.include_router(rules.router)
 api.include_router(profiles.router)
+api.include_router(stool.router)
 app.include_router(api)

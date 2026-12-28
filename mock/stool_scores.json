@@ -1,0 +1,23 @@
+{
+  "_note": "分數定義用自己的話改寫自法國皇家成犬糞便評分表（1 到 5 分）。每個分數要做什麼（action）是團隊暫定，未經獸醫核定。語言模型只能從 score 挑一個，不能決定 action。",
+  "source": "https://my.royalcanin.com/UserFiles/Docs/Digital-Toolkit/gi-fecal-scoring-chart-dog.pdf",
+  "approved_by_vet": false,
+  "min_sharpness": 400,
+  "scores": [
+    {"score": 1, "label": "又乾又硬，一碰就碎", "action": "look"},
+    {"score": 2, "label": "乾，裂痕非常明顯", "action": "record"},
+    {"score": 2.5, "label": "形狀清楚，看得到裂痕", "action": "record"},
+    {"score": 3, "label": "偏濕，開始變形，還有裂痕", "action": "record"},
+    {"score": 3.5, "label": "濕軟沒有裂痕，還有形狀", "action": "look"},
+    {"score": 4, "label": "濕軟，幾乎沒有形狀", "action": "diarrhea"},
+    {"score": 4.5, "label": "接近液體，只剩一點稠度", "action": "diarrhea"},
+    {"score": 5, "label": "完全是液體", "action": "diarrhea"}
+  ],
+  "_samples_note": "示範照片來自 ScatSpotter（Jonathan Crall 等人，CC BY 4.0，https://huggingface.co/datasets/erotemic/shitspotter），已裁切並移除位置資訊。score 是 AI_MODE=mock 時的答案，不是獸醫判的。",
+  "samples": [
+    {"id": "normal", "label": "成形的", "score": 2.5},
+    {"id": "soft", "label": "偏軟的", "score": 3.5},
+    {"id": "loose", "label": "不成形的", "score": 4},
+    {"id": "blurry", "label": "拍糊的", "score": null}
+  ]
+}

@@ -20,7 +20,7 @@ from .ai.facts import Fact
 from .config import settings
 from .db import SessionLocal
 from .deps import CurrentUser, Db, Lead, Volunteer
-from .models import Animal, EmergencyAlert, EvaluationRequest, HealthEvent, HealthEventReport, Question, Report, Rule, RuleSource, User
+from .models import Animal, EmergencyAlert, EvaluationRequest, HealthEvent, HealthEventReport, Question, Report, Rule, RuleSource, StoolPhoto, User
 from .scheduling import EFFECTIVE
 from .writes import audit, serialize
 
@@ -65,9 +65,9 @@ def give_up_unfinished(db: Session) -> None:
 
 
 class Apply:
-    def __init__(self, db: Session, report: Report, names: dict[int, str]) -> None:
+    def __init__(self, db: Session, report: Report, names: dict[int, str], by: User | None = None) -> None:
         self.db, self.report, self.names = db, report, names
-        self.user = db.get(User, report.user_id)
+        self.user = by or db.get(User, report.user_id)
         self.results: list[dict] = []
         self.unclear = False
         # 補充急件時，收下回報的當下就接到案件了，見 link_emergency()
@@ -81,6 +81,13 @@ class Apply:
             self._one(f)
         self.report.results = self.results
         self.report.ai_status = "needs_human" if dropped or self.unclear else "done"
+
+    def photo(self, f: Fact, because: str | None) -> None:
+        """便便照片：事實由按鈕或分數來，不經過語言模型。because 是「不是志工自己說的」的原因。"""
+        self._health(f)
+        if because:
+            self.results[0] |= {"quote": "", "because": because}
+        self.report.results = [*self.report.results, *self.results]
 
     def _one(self, f: Fact) -> None:
         happened = f.basis in ("seen", "hearsay")
@@ -162,7 +169,7 @@ class Apply:
             self._cagemates(f.animal_id, f)
         self._alert(event)
         ask = triage.follow_up(f.symptom)
-        if ask and f.animal_id is not None:
+        if ask and f.animal_id is not None and self.user.role == "volunteer":  # 獸醫自己看照片改的，不用再問
             self.db.add(Question(
                 kind="triage", asked_to=self.user.id, report_id=self.report.id, health_event_id=event.id, symptom=f.symptom,
                 text=f"{self.names[f.animal_id]}{ask['question']}", options=[o["label"] for o in ask["options"]],
@@ -384,6 +391,7 @@ class ReportOut(BaseModel):
     results: list[ResultOut]
     question: QuestionOut | None
     disputed: bool
+    from_photo: bool  # 便便照片，沒有「AI 聽錯了」
 
 
 def show(db: Session, r: Report) -> ReportOut:
@@ -397,7 +405,8 @@ def show(db: Session, r: Report) -> ReportOut:
     ).first()
     return ReportOut(id=r.id, text=r.text, ai_status=r.ai_status, emergency=r.emergency, results=r.results,
                      alert=AlertRef.model_validate(alert) if alert else None, disputed=r.disputed,
-                     question=q and QuestionOut.model_validate(q))
+                     question=q and QuestionOut.model_validate(q),
+                     from_photo=db.scalar(select(StoolPhoto.id).where(StoolPhoto.report_id == r.id)) is not None)
 
 
 @router.get("/reports/{report_id}")

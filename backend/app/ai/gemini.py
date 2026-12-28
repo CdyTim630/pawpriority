@@ -5,7 +5,7 @@ from google import genai
 from google.genai import types
 
 from ..config import settings
-from . import TIMEOUT_S, facts, prompts, summary, wording
+from . import TIMEOUT_S, facts, prompts, stool, summary, wording
 
 class GeminiProvider:
     def __init__(self) -> None:
@@ -42,8 +42,12 @@ class GeminiProvider:
     def reword(self, text: str) -> str:
         return self._json(prompts.rewording(text), wording.schema())
 
-    def _json(self, prompt: str, schema: dict) -> str:
+    def score_stool(self, jpeg: bytes) -> str:
+        photo = {"type": "image", "data": base64.b64encode(jpeg).decode(), "mime_type": "image/jpeg"}
+        return self._json(stool.prompt(), stool.schema(), photo)
+
+    def _json(self, prompt: str, schema: dict, *more: dict) -> str:
         return self._ask(
-            [{"type": "text", "text": prompt}],
+            [{"type": "text", "text": prompt}, *more],
             response_format={"type": "text", "mime_type": "application/json", "schema": schema},
         )

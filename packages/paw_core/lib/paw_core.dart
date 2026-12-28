@@ -11,5 +11,6 @@ export 'src/polled.dart';
 export 'src/profile_models.dart';
 export 'src/report_models.dart';
 export 'src/schedule_models.dart';
+export 'src/stool_models.dart';
 export 'src/theme.dart';
 export 'src/widgets.dart';

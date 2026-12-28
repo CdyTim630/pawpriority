@@ -1,6 +1,6 @@
-"""語言模型的唯一入口。其他程式只能用這裡的 understand()、transcribe()、summarize() 和 reword()。
+"""語言模型的唯一入口。其他程式只能用這裡的 understand()、transcribe()、summarize()、reword() 和 score_stool()。
 
-語言模型只負責聽寫、把話拆成事實、整理案件摘要、把題目講成口語。不排班、不決定傷病級別、不診斷。
+語言模型只負責聽寫、把話拆成事實、整理案件摘要、把題目講成口語、看便便照片挑分數。不排班、不決定傷病級別、不診斷。
 """
 import logging
 from collections.abc import Callable
@@ -9,7 +9,7 @@ from functools import cache
 from typing import Protocol, TypeVar
 
 from ..config import settings
-from . import facts, summary, wording
+from . import facts, stool, summary, wording
 from .facts import Fact
 
 log = logging.getLogger("uvicorn.error")
@@ -31,6 +31,8 @@ class Provider(Protocol):
         """回傳原始 JSON 字串，由 summary.check() 檢查。"""
     def reword(self, text: str) -> str:
         """回傳原始 JSON 字串，由 wording.check() 檢查。"""
+    def score_stool(self, jpeg: bytes) -> str:
+        """回傳原始 JSON 字串，由 stool.check() 檢查。"""
 
 
 @cache
@@ -54,12 +56,12 @@ def backup() -> Provider | None:
     return GroqProvider()
 
 
-def _try(what: str, call: Callable[[Provider], T]) -> T:
-    """最多試兩次：有備援就換一家，沒有就同一家再試一次。總等待時間一樣。"""
+def _try(what: str, call: Callable[[Provider], T], *, spare: bool = True) -> T:
+    """最多試兩次：有備援就換一家，沒有就同一家再試一次。總等待時間一樣。spare=False：備援做不到，不換。"""
     last: Exception | None = None
     for n in range(1, TRIES + 1):
         try:
-            who = (n > 1 and backup()) or provider()
+            who = (spare and n > 1 and backup()) or provider()
             got = _pool.submit(call, who).result(timeout=TIMEOUT_S)
             if n > 1:
                 log.info("AI %s 第 %d 次成功：%s", what, n, type(who).__name__)
@@ -88,3 +90,8 @@ def reword(text: str, pattern: str, others: list[str]) -> str:
 
 def transcribe(wav: bytes, dogs: list[str], people: list[str]) -> str:
     return _try("聽寫", lambda p: p.transcribe(wav, dogs, people)).strip()
+
+
+def score_stool(jpeg: bytes) -> float | None:
+    """看便便照片挑一個分數；null 是看不清楚。備援的 Groq 模型只讀文字，不換過去。"""
+    return _try("判分", lambda p: stool.check(p.score_stool(jpeg)), spare=False)

@@ -10,6 +10,7 @@ import 'models.dart';
 import 'profile_models.dart';
 import 'report_models.dart';
 import 'schedule_models.dart';
+import 'stool_models.dart';
 
 /// 給使用者看的錯誤，message 直接顯示在畫面上。
 class ApiException implements Exception {
@@ -86,7 +87,7 @@ class PawApi {
 
   /// 後端最久等兩次 15 秒，所以這裡等久一點。
   Future<String> transcribe(int userId, Uint8List wav) async {
-    final j = await _send('POST', '/transcriptions', userId: userId, wav: wav, timeout: const Duration(seconds: 40));
+    final j = await _send('POST', '/transcriptions', userId: userId, bytes: (wav, 'audio/wav'), timeout: const Duration(seconds: 40));
     return (j as Map)['text'] as String;
   }
 
@@ -200,6 +201,42 @@ class PawApi {
 
   Future<void> resolveReport(int userId, int id) => _send('POST', '/reports/$id/resolve', userId: userId);
 
+  // 便便照片
+  /// 回傳回報的編號，之後用 [report] 看結果。clientId 相同時，重送只會有一筆。
+  Future<int> sendStoolPhoto(
+    int userId, {
+    required String clientId,
+    required int animalId,
+    required Loose loose,
+    required Uint8List photo,
+  }) async {
+    final j = await _send(
+      'POST',
+      '/stool-photos?client_id=$clientId&animal_id=$animalId&loose=${loose.name}',
+      userId: userId,
+      bytes: (photo, 'image/jpeg'),
+      timeout: const Duration(seconds: 30),
+    );
+    return (j as Map)['id'] as int;
+  }
+
+  /// 示範用的照片，沒有實物可拍時用。
+  Future<List<({String id, String label})>> stoolSamples() async => [
+    for (final s in await _get('/demo/stool-samples') as List) (id: (s as Map)['id'] as String, label: s['label'] as String),
+  ];
+
+  Future<Uint8List> stoolSample(String id) async => (await _request('GET', '/demo/stool-samples/$id')).bodyBytes;
+
+  /// 只有獸醫看得到。不給 animalId 就是全部，新的在前面。
+  Future<StoolList> stoolPhotos(int userId, {int? animalId}) async => StoolList.fromJson(
+    await _get('/stool-photos${animalId == null ? '' : '?animal_id=$animalId'}', userId: userId) as Map<String, dynamic>,
+  );
+
+  Future<Uint8List> stoolImage(int userId, int id) async => (await _request('GET', '/stool-photos/$id/image', userId: userId)).bodyBytes;
+
+  Future<StoolPhoto> scoreStool(int userId, int id, double score) async =>
+      StoolPhoto.fromJson(await _send('PUT', '/stool-photos/$id/score', userId: userId, body: {'score': score}) as Map<String, dynamic>);
+
   Future<Object?> _get(String path, {int? userId}) => _send('GET', path, userId: userId);
 
   Future<Object?> _send(
@@ -207,7 +244,20 @@ class PawApi {
     String path, {
     int? userId,
     Object? body,
-    Uint8List? wav,
+    (Uint8List, String)? bytes,
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    final text = utf8.decode((await _request(method, path, userId: userId, body: body, bytes: bytes, timeout: timeout)).bodyBytes);
+    return text.isEmpty ? null : jsonDecode(text);
+  }
+
+  /// bytes 是檔案內容和格式。
+  Future<http.Response> _request(
+    String method,
+    String path, {
+    int? userId,
+    Object? body,
+    (Uint8List, String)? bytes,
     Duration timeout = const Duration(seconds: 8),
   }) async {
     final req = http.Request(method, Uri.parse('$baseUrl/api/v1$path'));
@@ -216,9 +266,9 @@ class PawApi {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
     }
-    if (wav != null) {
-      req.headers['Content-Type'] = 'audio/wav';
-      req.bodyBytes = wav;
+    if (bytes case (final data, final type)) {
+      req.headers['Content-Type'] = type;
+      req.bodyBytes = data;
     }
     final http.Response res;
     try {
@@ -226,10 +276,9 @@ class PawApi {
     } on Exception {
       throw const ApiException('連不上伺服器，請確認網路後再試一次');
     }
-    final text = utf8.decode(res.bodyBytes);
-    if (res.statusCode < 300) return text.isEmpty ? null : jsonDecode(text);
+    if (res.statusCode < 300) return res;
     if (res.statusCode == 401) throw const ApiException('請重新選擇身分', [], 401);
-    throw _error(res.statusCode, text);
+    throw _error(res.statusCode, utf8.decode(res.bodyBytes, allowMalformed: true));
   }
 
   /// 後端的 detail 是一句話，或 {message, violations}。

@@ -4,6 +4,7 @@ import 'package:paw_core/paw_core.dart';
 import 'actions.dart';
 import 'case_parts.dart';
 import 'section.dart';
+import 'stool_parts.dart';
 
 /// 一個案件：摘要、原始紀錄、同籠的狗、看診動作。
 class CasePage extends StatelessWidget {
@@ -15,6 +16,13 @@ class CasePage extends StatelessWidget {
   /// null 是回清單。
   final ValueChanged<int?> onOpen;
   final ValueChanged<int> onDog;
+
+  /// 照片讀不到時，案件照樣要看得到。
+  Future<(CaseDetail, StoolList?)> _load() async {
+    final c = await api.careCase(user.id, caseId);
+    if (c.dog == null) return (c, null);
+    return (c, await api.stoolPhotos(user.id, animalId: c.dog!.id).then<StoolList?>((s) => s, onError: (_) => null));
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -32,8 +40,9 @@ class CasePage extends StatelessWidget {
       Expanded(
         child: Polled(
           every: const Duration(seconds: 3),
-          load: () => api.careCase(user.id, caseId),
-          builder: (_, c, refresh) => _CaseView(api: api, user: user, c: c, refresh: refresh, onOpen: onOpen, onDog: onDog),
+          load: _load,
+          builder: (_, got, refresh) =>
+              _CaseView(api: api, user: user, c: got.$1, stools: got.$2, refresh: refresh, onOpen: onOpen, onDog: onDog),
         ),
       ),
     ],
@@ -45,6 +54,7 @@ class _CaseView extends StatefulWidget {
     required this.api,
     required this.user,
     required this.c,
+    required this.stools,
     required this.refresh,
     required this.onOpen,
     required this.onDog,
@@ -52,6 +62,7 @@ class _CaseView extends StatefulWidget {
   final PawApi api;
   final PawUser user;
   final CaseDetail c;
+  final StoolList? stools;
   final Future<void> Function() refresh;
   final ValueChanged<int?> onOpen;
   final ValueChanged<int> onDog;
@@ -158,6 +169,7 @@ class _CaseViewState extends State<_CaseView> with PageActions {
                     children: [for (final q in c.askFirst) PawChip(q, color: PawColors.lemon, textColor: PawColors.ink)],
                   ),
                 ),
+              if (widget.stools case final s? when s.photos.isNotEmpty) _stools(s),
               _Summary(c, onRetry: busy ? null : () => run(() => widget.api.retrySummary(_me, c.id))),
               _Log(c),
             ],
@@ -280,6 +292,27 @@ class _CaseViewState extends State<_CaseView> with PageActions {
         ),
     ];
   }
+
+  Widget _stools(StoolList list) => Section(
+    title: '便便照片',
+    hint: 'AI 會判錯，請看照片。點一下可以放大、改分數',
+    child: ShowMore(
+      total: list.photos.length,
+      first: 2,
+      unit: '張',
+      builder: (count) => StoolGrid(
+        count: count,
+        card: (i) => StoolCard(
+          list.photos[i],
+          api: widget.api,
+          user: widget.user,
+          showDog: false,
+          onTap: () =>
+              openStool(context, api: widget.api, user: widget.user, photo: list.photos[i], scores: list.scores, reload: widget.refresh),
+        ),
+      ),
+    ),
+  );
 
   Widget _levels() => Section(
     title: '改級別',

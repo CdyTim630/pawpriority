@@ -9,12 +9,12 @@ abstract class DeviceStore {
   String? read(String key);
   Future<void> write(String key, String value);
 
-  /// 還沒送出的錄音，一段一個檔案。存不進去時會丟出錯誤。
-  Future<void> saveSound(String name, Uint8List wav);
-  Future<Uint8List?> sound(String name);
+  /// 還沒送出的錄音和照片，一個一個檔案。存不進去時會丟出錯誤。
+  Future<void> saveFile(String name, Uint8List bytes);
+  Future<Uint8List?> file(String name);
 
-  /// 只留這些錄音，其他刪掉。
-  Future<void> keepSounds(Set<String> names);
+  /// 只留這些檔案，其他刪掉。
+  Future<void> keepFiles(Set<String> names);
 }
 
 class PhoneStore implements DeviceStore {
@@ -39,25 +39,25 @@ class PhoneStore implements DeviceStore {
   static Future<Directory> _folder() async => Directory('${(await getApplicationSupportDirectory()).path}/unsent').create(recursive: true);
 
   @override
-  Future<void> saveSound(String name, Uint8List wav) async => File('${(await _folder()).path}/$name.wav').writeAsBytes(wav, flush: true);
+  Future<void> saveFile(String name, Uint8List bytes) async => File('${(await _folder()).path}/$name').writeAsBytes(bytes, flush: true);
 
   @override
-  Future<Uint8List?> sound(String name) async {
-    final f = File('${(await _folder()).path}/$name.wav');
+  Future<Uint8List?> file(String name) async {
+    final f = File('${(await _folder()).path}/$name');
     return await f.exists() ? f.readAsBytes() : null;
   }
 
   @override
-  Future<void> keepSounds(Set<String> names) async {
+  Future<void> keepFiles(Set<String> names) async {
     await for (final f in (await _folder()).list()) {
-      if (!names.contains(f.uri.pathSegments.last.replaceAll('.wav', ''))) await f.delete();
+      if (!names.contains(f.uri.pathSegments.last)) await f.delete();
     }
   }
 }
 
 class MemoryStore implements DeviceStore {
   final data = <String, String>{};
-  final sounds = <String, Uint8List>{};
+  final files = <String, Uint8List>{};
 
   @override
   String? read(String key) => data[key];
@@ -66,11 +66,11 @@ class MemoryStore implements DeviceStore {
   Future<void> write(String key, String value) async => data[key] = value;
 
   @override
-  Future<void> saveSound(String name, Uint8List wav) async => sounds[name] = wav;
+  Future<void> saveFile(String name, Uint8List bytes) async => files[name] = bytes;
 
   @override
-  Future<Uint8List?> sound(String name) async => sounds[name];
+  Future<Uint8List?> file(String name) async => files[name];
 
   @override
-  Future<void> keepSounds(Set<String> names) async => sounds.removeWhere((k, _) => !names.contains(k));
+  Future<void> keepFiles(Set<String> names) async => files.removeWhere((k, _) => !names.contains(k));
 }

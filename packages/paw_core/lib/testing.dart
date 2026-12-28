@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -59,6 +60,26 @@ Map<String, Object?> fakeCase(int id, String name, {String level = 'green', Stri
   'other_case_ids': <int>[],
 };
 
+/// 最小的一張圖，畫面才畫得出來。
+final Uint8List fakePhoto = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
+Map<String, Object?> fakeStool(
+  int id,
+  String name, {
+  int dog = 8,
+  String loose = 'no',
+  double? ai = 2.5,
+  String action = 'record',
+  String day = '09',
+  String sex = 'M',
+}) => {
+  'id': id, 'at': '2027-01-${day}T09:20:00+08:00', 'user_name': '阿傑', 'loose': loose, 'state': ai == null ? 'unclear' : 'scored', //
+  'animal': {'id': dog, 'shelter_no': fakeNo(dog), 'name': name, 'cage': 'A1', 'sex': sex, 'age': 6, 'weight_kg': 22.0},
+  'ai_score': ai, 'vet_score': null, 'vet_name': null, 'action': ai == null ? null : action, 'paused': loose != 'no', 'case_id': null,
+};
+
 /// 改欄位就能模擬各種狀況；requests 記錄收到的寫入動作。
 class FakeServer {
   int failures = 0;
@@ -108,6 +129,9 @@ class FakeServer {
   /// 班表頁上的題目。
   Map<String, Object?>? boardQuestion;
 
+  /// 獸醫端的便便照片，新的在前面。
+  List<Map<String, Object?>> stools = [];
+
   String shelter = 'small';
 
   bool mockAi = false;
@@ -137,12 +161,23 @@ class FakeServer {
       shelter = req.url.queryParameters['size']!;
       return _json({});
     }
+    if (path == '/demo/stool-samples') {
+      return _json([
+        {'id': 'normal', 'label': '成形的'},
+        {'id': 'loose', 'label': '不成形的'},
+      ]);
+    }
+    if (path.startsWith('/demo/stool-samples/')) return http.Response.bytes(fakePhoto, 200);
     if (path == '/demo/utterances') return _json(['阿財今天有拉稀', '布丁先走，小黑才肯跟上']);
     final id = int.tryParse(req.headers['X-Demo-User'] ?? '');
     final user = _users.where((u) => u['id'] == id).firstOrNull;
     if (user == null) return _json({'detail': '請先選擇身分'}, 401);
     if (req.method != 'GET') {
-      final body = path == '/transcriptions' ? '<${req.bodyBytes.length} bytes>' : req.body;
+      final body = switch (path) {
+        '/transcriptions' => '<${req.bodyBytes.length} bytes>',
+        '/stool-photos' => '${req.url.queryParameters['loose']} <${req.bodyBytes.length} bytes>',
+        _ => req.body,
+      };
       requests.add('${req.method} $path $body'.trim());
     }
 
@@ -154,6 +189,13 @@ class FakeServer {
       if (dropReportReplies > 0) {
         dropReportReplies--;
         throw http.ClientException('reply lost');
+      }
+    }
+
+    if ((req.method, path) == ('POST', '/stool-photos') && rejectReport == null) {
+      final q = req.url.queryParameters;
+      if (reports.every((r) => r['client_id'] != q['client_id'])) {
+        reports.add({...q, 'text': Loose.values.byName(q['loose']!).reportText, 'photo': true});
       }
     }
 
@@ -255,13 +297,14 @@ class FakeServer {
         return _json(emergencies.first);
       case ('POST', '/transcriptions'):
         return _json({'text': heard});
-      case ('POST', '/reports'):
+      case ('POST', '/reports' || '/stool-photos'):
         if (rejectReport != null) return _json({'detail': rejectReport}, 422);
         return _json({'id': 1}, 202);
       case ('GET', '/reports/1'):
         return _json({
           ...reportSteps.length > 1 ? reportSteps.removeAt(0) : reportSteps.first,
           if (reports.isNotEmpty) 'text': reports.last['text'],
+          if (reports.isNotEmpty) 'from_photo': reports.last['photo'] ?? false,
         });
       case ('POST', '/questions/5/answer'):
         return _json(reportSteps.last = {...reportSteps.last, 'question': null});
@@ -290,6 +333,27 @@ class FakeServer {
       case ('DELETE', '/cases/order'):
         caseOrder = null;
         return http.Response('', 204);
+      case ('GET', '/stool-photos'):
+        final dog = req.url.queryParameters['animal_id'];
+        return _json({
+          'now': _now,
+          'approved_by_vet': false,
+          'photos': [
+            for (final s in stools)
+              if (dog == null || '${(s['animal']! as Map)['id']}' == dog) s,
+          ],
+          'scores': [
+            for (final (s, l, a) in const [(2.5, '形狀清楚', 'record'), (3.5, '濕軟沒有裂痕', 'look'), (4, '幾乎沒有形狀', 'diarrhea')])
+              {'score': s, 'label': l, 'action': a},
+          ],
+        });
+      case ('GET', _) when path.startsWith('/stool-photos/'):
+        return http.Response.bytes(fakePhoto, 200);
+      case ('PUT', _) when path.startsWith('/stool-photos/'):
+        final s = stools.firstWhere((s) => path.contains('/${s['id']}/'));
+        final score = (jsonDecode(req.body) as Map)['score'] as num;
+        s.addAll({'vet_score': score, 'vet_name': '林獸醫', 'action': score >= 4 ? 'diarrhea' : 'record', if (score >= 4) 'paused': true});
+        return _json(s);
       case ('GET', '/triage'):
         return _json({
           'approved_by_vet': false,

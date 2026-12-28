@@ -2,11 +2,22 @@
 import json
 
 from .. import seed
+from ..config import settings
+from . import stool
 from .facts import BadOutput
 from .summary import MAX_LEN
 
 
 class MockProvider:
+    def score_stool(self, jpeg: bytes) -> str:
+        """只認得示範照片。"""
+        from ..stool import clean
+
+        for s in stool.table()["samples"]:
+            if clean((settings.mock_dir / "stool" / f"{s['id']}.jpg").read_bytes())[0] == jpeg:
+                return stool.answer(s["score"])
+        raise BadOutput
+
     def transcribe(self, wav: bytes, dogs: list[str], people: list[str]) -> str:
         return next(u["text"] for u in seed.load("utterances")["utterances"] if u["id"] == 2)
 

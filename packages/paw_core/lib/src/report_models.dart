@@ -70,6 +70,7 @@ class Report {
       alert = j['alert'] == null ? null : AlertRef.fromJson(j['alert'] as Json),
       results = _list(j['results'], ReportResult.fromJson),
       disputed = j['disputed'] as bool? ?? false,
+      fromPhoto = j['from_photo'] as bool? ?? false,
       question = j['question'] == null ? null : FollowUp.fromJson(j['question'] as Json);
 
   final int id;
@@ -83,6 +84,9 @@ class Report {
 
   /// 已經說過「AI 聽錯了」。
   final bool disputed;
+
+  /// 便便照片，不是用說的。
+  final bool fromPhoto;
   final FollowUp? question;
 }
 

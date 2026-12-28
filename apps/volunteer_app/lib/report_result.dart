@@ -18,6 +18,7 @@ class ReportResultView extends StatefulWidget {
     required this.reportId,
     required this.inEmergency,
     required this.onAgain,
+    this.again = '回報別件事',
   });
   final PawApi api;
   final PawUser user;
@@ -26,6 +27,7 @@ class ReportResultView extends StatefulWidget {
   /// 從急件頁來補充的，按完成就會回到急件頁。
   final bool inEmergency;
   final VoidCallback onAgain;
+  final String again;
 
   @override
   State<ReportResultView> createState() => _ReportResultViewState();
@@ -140,17 +142,20 @@ class _ReportResultViewState extends State<ReportResultView> {
             children: [
               if (_error != null) _gap(NoticeBar(icon: CupertinoIcons.wifi_slash, text: _error!)),
               if (_pending)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 48),
                   child: Column(
                     children: [
-                      DogHero(ids: [4], size: 180),
-                      SizedBox(height: 24),
-                      CupertinoActivityIndicator(radius: 14),
-                      SizedBox(height: 16),
-                      Text('AI 正在聽懂…', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                      SizedBox(height: 6),
-                      Text('回報已經送出，可以先去忙', style: TextStyle(fontSize: 16, color: PawColors.muted)),
+                      const DogHero(ids: [4], size: 180),
+                      const SizedBox(height: 24),
+                      const CupertinoActivityIndicator(radius: 14),
+                      const SizedBox(height: 16),
+                      Text(
+                        r == null ? '處理中…' : (r.fromPhoto ? 'AI 正在看照片…' : 'AI 正在聽懂…'),
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text('回報已經送出，可以先去忙', style: TextStyle(fontSize: 16, color: PawColors.muted)),
                     ],
                   ),
                 )
@@ -179,7 +184,7 @@ class _ReportResultViewState extends State<ReportResultView> {
                 if (r.results.isEmpty && r.status == ReportStatus.done)
                   _gap(const NoticeBar(icon: CupertinoIcons.checkmark_circle_fill, color: PawColors.mint, text: '已記錄，沒有需要處理的事。')),
                 if (q != null) _gap(QuestionCard(q, title: '再問一題', onAnswer: _answering ? null : (c) => _answer(q, c))),
-                if (!r.disputed && !widget.inEmergency && r.results.any((x) => x.kind != ResultKind.unclear))
+                if (!r.disputed && !r.fromPhoto && !widget.inEmergency && r.results.any((x) => x.kind != ResultKind.unclear))
                   Center(
                     child: CupertinoButton(
                       minimumSize: const Size(48, 48),
@@ -210,7 +215,7 @@ class _ReportResultViewState extends State<ReportResultView> {
             children: [
               // 還有題目沒答時，不要用最顯眼的按鈕請人離開
               Expanded(
-                child: _BottomButton(r?.disputed ?? false ? '再說一次' : '回報別件事', strong: r?.disputed ?? false, onPressed: widget.onAgain),
+                child: _BottomButton(r?.disputed ?? false ? '再說一次' : widget.again, strong: r?.disputed ?? false, onPressed: widget.onAgain),
               ),
               Expanded(
                 child: _BottomButton(

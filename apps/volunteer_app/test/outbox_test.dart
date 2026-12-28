@@ -92,14 +92,14 @@ void main() {
     server.offline = true;
     await speak(t);
     expect(find.text('錄音 1 秒'), findsOneWidget);
-    expect(store.sounds, hasLength(1));
+    expect(store.files, hasLength(1));
 
     server.offline = false;
     await open(t, server, store); // 還沒選名字就會補送
     await wait(t);
     expect(server.reports.single['text'], '阿財今天有拉稀');
     expect(server.reports.single['client_id'], isNotNull);
-    expect(store.sounds, isEmpty);
+    expect(store.files, isEmpty);
     await wait(t, 30);
     expect(server.reports, hasLength(1));
     expect(heardCount(server), 1);

@@ -6,10 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
 import 'client_id.dart';
-import 'emergency_center.dart';
-import 'emergency_page.dart';
 import 'ios.dart';
-import 'outbox_page.dart';
+import 'kept_report.dart';
 import 'report_outbox.dart';
 import 'report_result.dart';
 import 'voice.dart';
@@ -205,7 +203,7 @@ class _ReportPageState extends State<ReportPage> with WidgetsBindingObserver {
       emergencyId: widget.emergencyId,
     );
     try {
-      await _outbox.add(r, wav: wav);
+      await _outbox.add(r, file: wav);
     } on Object {
       return _idle('沒有網路，手機也存不進去。請直接告訴帶班者。');
     }
@@ -293,77 +291,16 @@ class _ReportPageState extends State<ReportPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _kept(SavedReport r) {
-    OutboxScope.watch(context); // 補送成功時跟著更新
-    final id = r.reportId;
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              if (id == null) ...[
-                const NoticeBar(icon: CupertinoIcons.cloud_upload, text: '現在連不上，連上後會自動補送。可以先去忙。'),
-                const SizedBox(height: 14),
-              ],
-              SavedReportCard(
-                r,
-                onRemove: () {
-                  _outbox.remove(r).ignore();
-                  _again();
-                },
-                onOpen: () {
-                  _outbox.remove(r).ignore();
-                  setState(() {
-                    _saved = null;
-                    _reportId = id;
-                  });
-                },
-              ),
-              if (id == null && widget.emergencyId == null) ...[
-                const SizedBox(height: 24),
-                const Text('狗現在有危險嗎？', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                const Text('沒有網路時 AI 沒辦法幫你判斷', style: TextStyle(fontSize: 16, color: PawColors.muted)),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: PawColors.danger),
-                  onPressed: () {
-                    final center = EmergencyScope.read(context)
-                      ..raise()
-                      ..confirm();
-                    showEmergency(Navigator.of(context), center).ignore();
-                  },
-                  icon: const Icon(CupertinoIcons.staroflife_fill),
-                  label: const Text('有危險，按急件', style: TextStyle(fontSize: 19)),
-                ),
-              ],
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _again,
-                  child: const Text('回報別件事', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('完成', style: TextStyle(fontSize: 18)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _kept(SavedReport r) => KeptReport(
+    r,
+    again: '回報別件事',
+    askDanger: widget.emergencyId == null,
+    onAgain: _again,
+    onOpen: (id) => setState(() {
+      _saved = null;
+      _reportId = id;
+    }),
+  );
 
   Widget _compose() {
     final dog = widget.dog;

@@ -122,6 +122,25 @@ class Report(Base):
     disputed: Mapped[bool] = mapped_column(default=False)  # 志工說 AI 聽錯了
 
 
+class StoolPhoto(Base):
+    """志工拍的便便。結果接在同一筆 Report 上。"""
+    __tablename__ = "stool_photos"
+    __table_args__ = (one_of("loose", "yes", "no", "unsure"), one_of("state", "pending", "scored", "unclear", "failed"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[UUID] = mapped_column(unique=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id"), unique=True)
+    animal_id: Mapped[int] = mapped_column(ForeignKey("animals.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    jpeg: Mapped[bytes]  # 已縮小、已去掉拍攝地點
+    loose: Mapped[str]  # 志工回答「是不是稀的？」
+    state: Mapped[str]  # AI 判分到哪了；unclear 是看不清楚
+    ai_score: Mapped[float | None]
+    vet_score: Mapped[float | None]
+    vet_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    treated: Mapped[bool]  # 已經因為這張照片當成拉稀處理
+
+
 class RuleSource(Base):
     """這條規則是誰說的。同一條規則可以有很多次回報。"""
     __tablename__ = "rule_sources"
