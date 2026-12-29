@@ -1,0 +1,25 @@
+{
+  "_note": "傷口拍照時，志工用按的選部位和大小。大小對應的症狀由程式查這張表，不交給 AI；級別再查 triage.json。多大算大傷口是團隊暫定，未經獸醫核定。介於中間、看不清楚都從嚴。App 裡的選項在 packages/paw_core/lib/src/wound_models.dart，兩邊要一樣（有測試檢查）。min_sharpness 低於這個就請志工再拍一張，照片還是會附上；毛和傷口本來就平滑，所以比便便的門檻低，還沒用真的傷口照片試過。samples 是程式畫的示意圖，不是真的傷口。",
+  "approved_by_vet": false,
+  "min_sharpness": 100,
+  "parts": [
+    {"code": "head", "label": "頭臉"},
+    {"code": "ear", "label": "耳朵"},
+    {"code": "neck", "label": "脖子"},
+    {"code": "back", "label": "背"},
+    {"code": "belly", "label": "胸腹"},
+    {"code": "front", "label": "前腳"},
+    {"code": "hind", "label": "後腳"},
+    {"code": "tail", "label": "尾巴、屁股"}
+  ],
+  "sizes": [
+    {"code": "coin", "label": "比硬幣小", "symptom": "small_wound"},
+    {"code": "palm", "label": "大約掌心大", "symptom": "large_wound"},
+    {"code": "larger", "label": "比掌心大", "symptom": "large_wound"},
+    {"code": "unsure", "label": "看不清楚多大", "symptom": "large_wound"}
+  ],
+  "samples": [
+    {"id": "scrape", "label": "小擦傷（示意圖）"},
+    {"id": "cut", "label": "大傷口（示意圖）"}
+  ]
+}

@@ -8,6 +8,7 @@ import 'package:paw_core/paw_core.dart';
 import 'client_id.dart';
 import 'ios.dart';
 import 'kept_report.dart';
+import 'record_page.dart';
 import 'report_outbox.dart';
 import 'report_result.dart';
 import 'voice.dart';
@@ -18,7 +19,16 @@ const _quickTap = Duration(milliseconds: 350);
 
 /// 說話回報：按住說話 → 看文字、可以改 → 送出 → 看 AI 聽成什麼。
 class ReportPage extends StatefulWidget {
-  const ReportPage({super.key, required this.api, required this.user, required this.voice, this.dog, this.emergencyId, this.sentId});
+  const ReportPage({
+    super.key,
+    required this.api,
+    required this.user,
+    required this.voice,
+    this.dog,
+    this.emergencyId,
+    this.sentId,
+    this.fromSheet = false,
+  });
   final PawApi api;
   final PawUser user;
   final VoiceRecorder Function() voice;
@@ -31,6 +41,9 @@ class ReportPage extends StatefulWidget {
 
   /// 已經補送的回報，直接看結果。
   final int? sentId;
+
+  /// 從放風單來說的，看完結果就回到那一張。
+  final bool fromSheet;
 
   @override
   State<ReportPage> createState() => _ReportPageState();
@@ -259,6 +272,16 @@ class _ReportPageState extends State<ReportPage> with WidgetsBindingObserver {
     if (mounted) setState(() => _sending = false);
   }
 
+  Future<void> _sheet(SheetRef s) async {
+    final navigator = Navigator.of(context);
+    if (!widget.fromSheet) {
+      await navigator.push(
+        raised(RecordPage(api: widget.api, user: widget.user, voice: widget.voice, roundId: s.roundId, dogId: s.animalId)),
+      );
+    }
+    if (mounted) navigator.pop();
+  }
+
   void _again() => setState(() {
     _reportId = null;
     _saved = null;
@@ -286,7 +309,15 @@ class _ReportPageState extends State<ReportPage> with WidgetsBindingObserver {
             ? _kept(_saved!)
             : id == null
             ? _compose()
-            : ReportResultView(api: widget.api, user: widget.user, reportId: id, inEmergency: widget.emergencyId != null, onAgain: _again),
+            : ReportResultView(
+                api: widget.api,
+                user: widget.user,
+                reportId: id,
+                inEmergency: widget.emergencyId != null,
+                onAgain: _again,
+                again: widget.fromSheet ? '再說一句' : '回報別件事',
+                onSheet: widget.emergencyId == null ? _sheet : null,
+              ),
       ),
     );
   }
@@ -365,7 +396,8 @@ class _ReportPageState extends State<ReportPage> with WidgetsBindingObserver {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: PawColors.muted),
                 ),
                 const SizedBox(height: 10),
-                for (final (icon, say) in const [
+                for (final (icon, say) in [
+                  if (widget.fromSheet) (CupertinoIcons.doc_text_fill, '「在草地走，要用哄的，肉乾有吃，大便正常」'),
                   (CupertinoIcons.bandage_fill, '「阿財今天有拉稀」'),
                   (CupertinoIcons.person_2_fill, '「布丁先走，小黑才肯跟上」'),
                   (CupertinoIcons.nosign, '「旺財跟大雄差點打起來」'),

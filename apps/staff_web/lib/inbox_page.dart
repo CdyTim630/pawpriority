@@ -1,5 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
+
+import 'section.dart';
 
 import 'actions.dart';
 import 'edit_rule_dialog.dart';
@@ -60,11 +63,14 @@ class _InboxViewState extends State<_InboxView> with PageActions {
     final box = widget.inbox;
     return LayoutBuilder(
       builder: (context, size) => ListView(
-        padding: EdgeInsets.all(size.maxWidth >= 720 ? 28 : 16),
+        padding: EdgeInsets.symmetric(
+          horizontal: size.maxWidth >= 960 ? (size.maxWidth - 900) / 2 : (size.maxWidth >= 720 ? 28 : 16),
+          vertical: 28,
+        ),
         children: [
           const Text('待確認', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
-          if (box.isEmpty) const NoticeBar(icon: Icons.check_circle_rounded, color: PawColors.mint, text: '都處理完了。'),
+          if (box.isEmpty) const NoticeBar(icon: CupertinoIcons.checkmark_circle_fill, color: PawColors.mint, text: '都處理完了。'),
           if (box.unclear.isNotEmpty) ...[
             const _Title('要你看原句', 'AI 沒聽懂，或志工說 AI 聽錯了'),
             for (final u in box.unclear) _UnclearCard(u, onDone: busy ? null : () => run(() => widget.api.resolveReport(_me, u.reportId))),
@@ -124,8 +130,8 @@ class _RuleCard extends StatelessWidget {
     dogs: [rule.animalId, ?rule.withId],
     title: rule.text,
     chip: rule.held
-        ? const PawChip('已經先照這條排', color: PawColors.lemon, textColor: PawColors.ink, icon: Icons.shield_rounded)
-        : const PawChip('還沒生效', icon: Icons.hourglass_empty_rounded),
+        ? const PawChip('已經先照這條排', color: PawColors.lemon, textColor: PawColors.ink, icon: CupertinoIcons.shield_fill)
+        : const PawChip('還沒生效', icon: CupertinoIcons.hourglass),
     actions: [
       if (!rule.systemDefault) ...[
         TextButton(
@@ -139,22 +145,27 @@ class _RuleCard extends StatelessWidget {
           child: const Text('修改', style: TextStyle(fontSize: 16)),
         ),
       ],
-      FilledButton(style: _size, onPressed: onConfirm, child: Text(rule.systemDefault ? '知道了，先維持' : '確認沒錯')),
+      rule.systemDefault
+          ? OutlinedButton(style: _size, onPressed: onConfirm, child: const Text('知道了，先維持'))
+          : FilledButton(style: _size, onPressed: onConfirm, child: const Text('確認沒錯')),
     ],
     children: [
+      for (final s in rule.sources) _Quote(s.userName, s.quote, hearsay: s.hearsay),
       if (rule.systemDefault) const Text('想讓一般志工也能帶，要先請資深志工評估。這裡還不能直接改。', style: TextStyle(fontSize: 16, color: PawColors.muted)),
-      if (!rule.systemDefault)
+      if (!rule.systemDefault) ...[
+        if (rule.held) const Text('安全起見，已經先照嚴的做。', style: TextStyle(fontSize: 15)),
         Text(
           rule.held
-              ? '安全起見，已經先照嚴的做。確認：繼續照這條。不採用：取消這條。'
-              : '確認：重排時${switch (rule.type) {
+              ? '確認後：繼續照這條'
+              : '確認後：重排時${switch (rule.type) {
                   RuleType.needs => '兩隻會排在同一輪',
                   RuleType.conflict => '兩隻不會排在同一輪',
                   RuleType.handler => '只排給資深志工',
-                }}。不採用：照原本的排。',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                }}',
+          style: const TextStyle(fontSize: 15),
         ),
-      for (final s in rule.sources) _Quote(s.userName, s.quote, hearsay: s.hearsay),
+        Text(rule.held ? '不採用：取消這條' : '不採用：照原本的排', style: const TextStyle(fontSize: 15)),
+      ],
     ],
   );
 
@@ -195,8 +206,14 @@ class _Quote extends StatelessWidget {
   final bool hearsay;
 
   @override
-  Widget build(BuildContext context) =>
-      Text('$who${hearsay ? '聽說' : ''}：「$quote」', style: const TextStyle(fontSize: 16, color: PawColors.muted));
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(vertical: 4),
+    padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+    decoration: const BoxDecoration(
+      border: Border(left: BorderSide(color: PawColors.sky, width: 3)),
+    ),
+    child: Text('$who${hearsay ? '聽說' : ''}：「$quote」', style: const TextStyle(fontSize: 17, height: 1.4)),
+  );
 }
 
 class _Card extends StatelessWidget {
@@ -211,7 +228,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.all(18),
-    decoration: const BoxDecoration(color: Colors.white, borderRadius: pawRadius),
+    decoration: cardDecoration,
     child: LayoutBuilder(
       builder: (context, box) {
         final buttons = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions);

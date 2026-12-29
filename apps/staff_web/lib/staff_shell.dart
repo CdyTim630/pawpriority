@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -97,24 +98,24 @@ class _StaffShellState extends State<StaffShell> {
 
   late final List<_Destination> _pages = [
     if (widget.user.role == Role.lead) ...[
-      (icon: Icons.calendar_month_rounded, label: '班表', page: BoardPage(api: widget.api, user: widget.user, onBasis: _openBasis)),
+      (icon: CupertinoIcons.calendar, label: '班表', page: BoardPage(api: widget.api, user: widget.user, onBasis: _openBasis)),
       (
-        icon: Icons.hub_rounded,
+        icon: CupertinoIcons.circle_grid_hex,
         label: '排班依據',
         page: BasisPage(api: widget.api, user: widget.user, dog: _why, onBoard: () => _go('班表'), onDog: _openDog),
       ),
-      (icon: Icons.fact_check_rounded, label: '待確認', page: InboxPage(api: widget.api, user: widget.user)),
+      (icon: CupertinoIcons.checkmark_square, label: '待確認', page: InboxPage(api: widget.api, user: widget.user)),
     ],
     if (widget.user.role == Role.vet) ...[
       (
-        icon: Icons.medical_services_rounded,
+        icon: CupertinoIcons.bandage,
         label: '案件',
         page: CasesPage(api: widget.api, user: widget.user, open: _case, onDog: _openDog),
       ),
-      (icon: Icons.photo_camera_rounded, label: '便便紀錄', page: StoolPage(api: widget.api, user: widget.user, onCase: _openCase)),
-      (icon: Icons.format_list_bulleted_rounded, label: '分級表', page: TriagePage(api: widget.api, user: widget.user)),
+      (icon: CupertinoIcons.camera, label: '便便紀錄', page: StoolPage(api: widget.api, user: widget.user, onCase: _openCase)),
+      (icon: CupertinoIcons.list_bullet, label: '分級表', page: TriagePage(api: widget.api, user: widget.user)),
     ],
-    (icon: Icons.pets_rounded, label: '動物名冊', page: RosterPage(api: widget.api, user: widget.user, dog: _dog)),
+    (icon: CupertinoIcons.paw, label: '動物名冊', page: RosterPage(api: widget.api, user: widget.user, dog: _dog)),
   ];
 
   String get _endName => widget.user.role == Role.vet ? '獸醫端' : '管理端';
@@ -146,8 +147,11 @@ class _StaffShellState extends State<StaffShell> {
 
   Widget _sideBar() => Container(
     width: 232,
-    color: Colors.white,
-    padding: const EdgeInsets.all(20),
+    decoration: const BoxDecoration(
+      color: Color(0xFFEDF1F6),
+      border: Border(right: BorderSide(color: Color(0x22000000))),
+    ),
+    padding: const EdgeInsets.all(14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -165,7 +169,7 @@ class _StaffShellState extends State<StaffShell> {
           ],
         ),
         const SizedBox(height: 28),
-        for (var i = 0; i < _pages.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8), child: _item(i)),
+        for (var i = 0; i < _pages.length; i++) Padding(padding: const EdgeInsets.only(bottom: 2), child: _item(i)),
         const Spacer(),
         Text(widget.user.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         Text('$_endName・${widget.user.role.label}', style: const TextStyle(fontSize: 14, color: PawColors.muted)),
@@ -207,8 +211,8 @@ class _StaffShellState extends State<StaffShell> {
       selected: on,
       button: true,
       child: Material(
-        color: on ? PawColors.tint : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: on ? const Color(0x1A0067BD) : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
@@ -262,5 +266,5 @@ class _SwitchUser extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      TextButton.icon(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.swap_horiz_rounded), label: const Text('換身分'));
+      TextButton.icon(onPressed: () => Navigator.of(context).pop(), icon: const Icon(CupertinoIcons.arrow_right_arrow_left), label: const Text('換身分'));
 }

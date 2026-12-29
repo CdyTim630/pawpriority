@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import seed
-from .models import Animal, Assignment, HealthEvent, Round, Rule, Schedule, Shift, User
+from .models import Animal, Assignment, HealthEvent, Round, Rule, Schedule, Shift, User, Walk
 
 EFFECTIVE = ("active", "held")  # pending 不影響班表
 NEVER_WALKED_DAYS = 365  # 沒有放風紀錄的狗，當作等很久
@@ -101,6 +101,7 @@ def load_problem(db: Session) -> Problem:
     rounds = list(db.scalars(select(Round).order_by(Round.date, Round.seq)))
     shifts = list(db.scalars(select(Shift).order_by(Shift.date, Shift.user_id)))
     current = plan_of(db, published(db))
+    walked = set(db.scalars(select(Walk.round_id)))  # 有狗出門了，這一輪就算開始
     return Problem(
         animals={a.id: a for a in db.scalars(select(Animal).order_by(Animal.id))},
         users={u.id: u for u in db.scalars(select(User))},
@@ -110,7 +111,7 @@ def load_problem(db: Session) -> Problem:
         today=now.date(),
         rules=list(db.scalars(select(Rule).where(Rule.status.in_(EFFECTIVE)).order_by(Rule.id))),
         paused=paused_ids(db),
-        locked={r.id: {a: u for t, u, a in current if t == r.id} for r in rounds if has_started(r, now)},
+        locked={r.id: {a: u for t, u, a in current if t == r.id} for r in rounds if r.id in walked or has_started(r, now)},
     )
 
 

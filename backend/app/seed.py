@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import Base
 from . import shelter_no
-from .models import Animal, DemoShelter, HealthEvent, Round, Rule, Shift, User
+from .models import Animal, DemoShelter, HealthEvent, Round, Rule, Shift, User, WalkRecord
 
 Size = Literal["small", "medium"]
 SIZES: dict[Size, str] = {"small": "小型", "medium": "中型"}
@@ -33,13 +33,24 @@ def demo_now() -> datetime:
     return datetime.fromisoformat(load("shifts")["demo_now"])
 
 
+def _old_sheet(r: dict, day: date) -> WalkRecord:
+    """上一次的放風單。那天就是最近一次出門的日子。"""
+    out, back = (datetime.combine(day, time.fromisoformat(r[k]), demo_now().tzinfo) for k in ("out", "back"))
+    cells = {code: {"codes": [v], "with_id": None, "quotes": {}} for code, v in r["values"].items()}
+    return WalkRecord(animal_id=r["animal_id"], user_id=r["user_id"], date=day, out_at=out, back_at=back, report_ids=[], ai_state="none",
+                      cells=cells, note="", confirmed_at=back)
+
+
 def reset(db: Session, size: Size = "small") -> dict[str, int]:
     """清空並重灌。由呼叫的人 commit；失敗時整個交易取消，保留原本的資料。"""
     animals, users, shifts = load("animals", size)["animals"], load("users", size)["users"], load("shifts", size)
     rules, events = load("rules", size)["rules"], load("health_events", size)["health_events"]
 
-    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
-    db.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    # 不用 TRUNCATE：它會鎖住整張表，手機和網頁正在更新時會互卡，還原就失敗
+    for t in reversed(Base.metadata.sorted_tables):
+        db.execute(t.delete())
+        if "id" in t.c and db.scalar(select(func.pg_get_serial_sequence(t.name, "id"))):
+            db.execute(text(f'ALTER SEQUENCE "{t.name}_id_seq" RESTART'))
     db.add(DemoShelter(size=size))
     for a in animals:
         nth, came = a.pop("intake_seq"), date.fromisoformat(a["intake_date"])
@@ -56,6 +67,8 @@ def reset(db: Session, size: Size = "small") -> dict[str, int]:
     db.add_all(
         HealthEvent(**e | {k: e[k] and datetime.fromisoformat(e[k]) for k in ("opened_at", "released_at")}) for e in events
     )
+    db.flush()
+    db.add_all(_old_sheet(r, db.get(Animal, r["animal_id"]).last_walk) for r in load("walk_records", size)["walk_records"])
     db.flush()
     # 匯入時指定了 id，要把自動編號接到最大值之後，之後新增才不會撞號
     for model in (Animal, User, Round, Rule, HealthEvent):

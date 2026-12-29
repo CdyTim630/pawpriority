@@ -1,6 +1,6 @@
-"""語言模型的唯一入口。其他程式只能用這裡的 understand()、transcribe()、summarize()、reword() 和 score_stool()。
+"""語言模型的唯一入口。其他程式只能用這裡的 understand()、fill_sheet()、transcribe()、summarize()、reword() 和 score_stool()。
 
-語言模型只負責聽寫、把話拆成事實、整理案件摘要、把題目講成口語、看便便照片挑分數。不排班、不決定傷病級別、不診斷。
+語言模型只負責聽寫、把話拆成事實、填放風單、整理案件摘要、把題目講成口語、看便便照片挑分數。不排班、不決定傷病級別、不診斷。
 """
 import logging
 from collections.abc import Callable
@@ -9,7 +9,7 @@ from functools import cache
 from typing import Protocol, TypeVar
 
 from ..config import settings
-from . import facts, stool, summary, wording
+from . import facts, sheet, stool, summary, wording
 from .facts import Fact
 
 log = logging.getLogger("uvicorn.error")
@@ -27,6 +27,8 @@ class Provider(Protocol):
     def transcribe(self, wav: bytes, dogs: list[str], people: list[str]) -> str: ...
     def parse(self, text: str, names: dict[int, str], hint: int | None) -> str:
         """回傳原始 JSON 字串，由 facts.check() 檢查。"""
+    def fill_sheet(self, text: str, names: dict[int, str], animal_id: int) -> str:
+        """回傳原始 JSON 字串，由 sheet.check() 檢查。"""
     def summarize(self, lines: list[str], name: str) -> str:
         """回傳原始 JSON 字串，由 summary.check() 檢查。"""
     def reword(self, text: str) -> str:
@@ -76,6 +78,11 @@ def _try(what: str, call: Callable[[Provider], T], *, spare: bool = True) -> T:
 def understand(text: str, names: dict[int, str], hint: int | None) -> tuple[list[Fact], bool]:
     """把話拆成事實。回傳（通過檢查的事實, 有沒有任何一件沒通過）。"""
     return _try("拆解", lambda p: facts.check(p.parse(text, names, hint), text, names, hint))
+
+
+def fill_sheet(text: str, names: dict[int, str], animal_id: int) -> dict[str, dict]:
+    """把放風後說的一句話填進放風單。只填說到的，每格都附原句。"""
+    return _try("填放風單", lambda p: sheet.check(p.fill_sheet(text, names, animal_id), text, names, animal_id))
 
 
 def summarize(lines: list[str], name: str, dogs: list[str]) -> summary.Summary:

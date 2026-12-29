@@ -14,13 +14,13 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from . import ai, seed, triage
+from . import ai, seed, triage, walk_form
 from .pauses import cagemate_note
 from .ai.facts import Fact
 from .config import settings
 from .db import SessionLocal
 from .deps import CurrentUser, Db, Lead, Volunteer
-from .models import Animal, EmergencyAlert, EvaluationRequest, HealthEvent, HealthEventReport, Question, Report, Rule, RuleSource, StoolPhoto, User
+from .models import Animal, EmergencyAlert, EvaluationRequest, HealthEvent, HealthEventReport, Question, Report, Rule, RuleSource, StoolPhoto, User, WalkRecord, WoundPhoto
 from .scheduling import EFFECTIVE
 from .writes import audit, serialize
 
@@ -58,8 +58,44 @@ def process(report_id: int) -> None:
             db.commit()
 
 
+def fill_sheets(report_id: int) -> None:
+    """背景執行，排在 process() 之後：傷病和規則先處理完，再填放風單。AI 填不出來就留白，志工自己點。"""
+    with SessionLocal() as db:
+        report = db.get(Report, report_id)
+        todo = [r.id for r in walk_form.of_report(db, report_id)] if report else []
+        if not todo:
+            return
+        text = report.text
+        names = dict(db.execute(select(Animal.id, Animal.name).order_by(Animal.id)).all())
+        for record_id in todo:
+            animal_id = db.scalar(select(WalkRecord.animal_id).where(WalkRecord.id == record_id))
+            db.rollback()  # 等 AI 的時候不佔用資料庫連線
+            if animal_id is None:
+                return
+            try:
+                cells, state = ai.fill_sheet(text, names, animal_id), "filled"
+            except ai.AiFailed:
+                cells, state = {}, "failed"
+            try:
+                serialize(db)
+                report, record = db.get(Report, report_id, populate_existing=True), db.get(WalkRecord, record_id, populate_existing=True)
+                if report is None or record is None or report.text != text or report_id not in record.report_ids:  # 示範資料被還原了
+                    return
+                Apply(db, report, names).sheet(animal_id, cells)
+                if cells or record.cells is None:
+                    record.draft = walk_form.merge(record.draft or record.cells or {}, cells)
+                record.ai_state = state
+                db.commit()
+            except Exception as e:
+                db.rollback()
+                log.error("放風單 %s 填寫失敗：%s", record_id, type(e).__name__)
+                db.execute(update(WalkRecord).where(WalkRecord.id == record_id, WalkRecord.ai_state == "filling").values(ai_state="failed"))
+                db.commit()
+
+
 def give_up_unfinished(db: Session) -> None:
     """後端重啟時，還沒處理完的回報交給人，不要一直停在處理中。"""
+    db.execute(update(WalkRecord).where(WalkRecord.ai_state == "filling").values(ai_state="failed"))
     db.execute(update(Report).where(Report.ai_status == "pending").values(ai_status="needs_human"))
     db.commit()
 
@@ -83,11 +119,40 @@ class Apply:
         self.report.ai_status = "needs_human" if dropped or self.unclear else "done"
 
     def photo(self, f: Fact, because: str | None) -> None:
-        """便便照片：事實由按鈕或分數來，不經過語言模型。because 是「不是志工自己說的」的原因。"""
+        """便便和傷口照片：事實由按鈕或分數來，不經過語言模型。because 是「不是志工自己說的」的原因。"""
         self._health(f)
         if because:
             self.results[0] |= {"quote": "", "because": because}
         self.report.results = [*self.report.results, *self.results]
+
+    def sheet(self, animal_id: int, cells: walk_form.Cells) -> None:
+        """放風單上的傷病和不融洽的狗，走和說話回報一樣的流程。這次回報已經處理過的不重複。"""
+        self.linked = None  # 案件可能就是這次回報開的，新的原句還是要放進去
+        said = [r for r in self.report.results if animal_id in r.get("animal_ids", [])]
+        for symptom, label, quote in walk_form.symptoms(cells):
+            if not self._covered(animal_id, symptom, quote, said):
+                self._from_sheet(Fact(animal_id=animal_id, type="health", with_id=None, handler=None, symptom=symptom, basis="seen", quote=quote or label), quote)
+        other = cells.get("dogs", {}).get("with_id")
+        if other is not None and not any(r["kind"] == "rule" and other in r["animal_ids"] for r in said):
+            quote = cells["dogs"]["quotes"].get("conflict")
+            self._from_sheet(Fact(animal_id=animal_id, type="conflict", with_id=other, handler=None, symptom=None, basis="seen",
+                                  quote=quote or f"和{self.names[other]}不融洽"), quote)
+        self.report.results = [*self.report.results, *self.results]
+
+    def _from_sheet(self, f: Fact, quote: str | None) -> None:
+        n = len(self.results)
+        self._one(f)
+        if quote is None:
+            self.results[n] |= {"quote": "", "because": "你在放風單上選的"}
+
+    def _covered(self, animal_id: int, symptom: str, quote: str | None, said: list[dict]) -> bool:
+        """已經在案件裡，或同一段話已經當成一樣急或更急的傷病處理。"""
+        cases = list(self.db.scalars(select(HealthEvent).where(HealthEvent.animal_id == animal_id, HealthEvent.status.in_(OPEN_CASE))))
+        if symptom != "unclear" and any(symptom in e.symptoms for e in cases):
+            return True
+        level = triage.symptoms()[symptom]["level"]
+        heard = any(r["kind"] == "health" and r["quote"] and quote and (r["quote"] in quote or quote in r["quote"]) for r in said)
+        return heard and any(triage.most_urgent(e.level, level) == e.level for e in cases)
 
     def _one(self, f: Fact) -> None:
         happened = f.basis in ("seen", "hearsay")
@@ -337,9 +402,12 @@ def send(body: ReportIn, db: Db, user: Volunteer, later: BackgroundTasks) -> dic
     )
     if new is not None and body.emergency_id is not None:
         link_emergency(db, user, db.get(Report, new), body.emergency_id)
+    elif new is not None:
+        walk_form.start(db, db.get(Report, new))
     db.commit()
     if new is not None:
         later.add_task(process, new)
+        later.add_task(fill_sheets, new)
         return {"id": new}
     old = db.scalar(select(Report).where(Report.client_id == body.client_id))  # 重送：回原本那筆
     if old is None or old.user_id != user.id:
@@ -391,7 +459,8 @@ class ReportOut(BaseModel):
     results: list[ResultOut]
     question: QuestionOut | None
     disputed: bool
-    from_photo: bool  # 便便照片，沒有「AI 聽錯了」
+    from_photo: bool  # 便便或傷口照片，沒有「AI 聽錯了」
+    sheets: list[walk_form.SheetRef]  # 這句話填進哪幾張放風單
 
 
 def show(db: Session, r: Report) -> ReportOut:
@@ -406,7 +475,8 @@ def show(db: Session, r: Report) -> ReportOut:
     return ReportOut(id=r.id, text=r.text, ai_status=r.ai_status, emergency=r.emergency, results=r.results,
                      alert=AlertRef.model_validate(alert) if alert else None, disputed=r.disputed,
                      question=q and QuestionOut.model_validate(q),
-                     from_photo=db.scalar(select(StoolPhoto.id).where(StoolPhoto.report_id == r.id)) is not None)
+                     from_photo=any(db.scalar(select(p.id).where(p.report_id == r.id)) is not None for p in (StoolPhoto, WoundPhoto)),
+                     sheets=walk_form.refs(db, r.id))
 
 
 @router.get("/reports/{report_id}")

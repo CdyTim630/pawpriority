@@ -2,7 +2,7 @@
 import httpx
 
 from ..config import settings
-from . import TIMEOUT_S, facts, prompts, summary, wording
+from . import TIMEOUT_S, facts, prompts, sheet, summary, wording
 
 URL = "https://api.groq.com/openai/v1"
 
@@ -44,6 +44,9 @@ class GroqProvider:
 
     def parse(self, text: str, names: dict[int, str], hint: int | None) -> str:
         return self._json(prompts.parsing(text, names, hint), "facts", facts.schema())
+
+    def fill_sheet(self, text: str, names: dict[int, str], animal_id: int) -> str:
+        return self._json(sheet.prompt(text, names, animal_id), "sheet", sheet.schema())
 
     def summarize(self, lines: list[str], name: str) -> str:
         return self._json(prompts.summarizing(lines, name), "summary", summary.schema())

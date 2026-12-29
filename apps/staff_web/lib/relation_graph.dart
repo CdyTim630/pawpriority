@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -139,11 +140,11 @@ class RelationGraph extends StatelessWidget {
               child: Column(
                 children: [
                   Icon(
-                    avoid ? Icons.cancel_rounded : Icons.arrow_forward_rounded,
+                    avoid ? CupertinoIcons.xmark_circle_fill : CupertinoIcons.arrow_right,
                     size: 24,
                     color: avoid ? PawColors.amber : PawColors.primary,
                   ),
-                  if (e.pending) const Icon(Icons.more_horiz_rounded, size: 16, color: PawColors.muted),
+                  if (e.pending) const Icon(CupertinoIcons.ellipsis, size: 16, color: PawColors.muted),
                 ],
               ),
             ),
@@ -285,7 +286,7 @@ class _Node extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 11,
                       backgroundColor: PawColors.primary,
-                      child: Icon(Icons.star_rounded, size: 16, color: Colors.white),
+                      child: Icon(CupertinoIcons.star_fill, size: 16, color: Colors.white),
                     ),
                   ),
                 if (dog.paused)
@@ -295,7 +296,7 @@ class _Node extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 11,
                       backgroundColor: PawColors.danger,
-                      child: Icon(Icons.pause_rounded, size: 15, color: Colors.white),
+                      child: Icon(CupertinoIcons.pause_fill, size: 15, color: Colors.white),
                     ),
                   ),
               ],

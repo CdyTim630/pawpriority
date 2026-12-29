@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -21,7 +22,7 @@ class ProfilePage extends StatelessWidget {
         child: TextButton.icon(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: onBack,
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const Icon(CupertinoIcons.chevron_back),
           label: const Text('動物名冊', style: TextStyle(fontSize: 16)),
         ),
       ),
@@ -103,15 +104,15 @@ class _Hero extends StatelessWidget {
         );
         return Container(
           padding: const EdgeInsets.fromLTRB(28, 20, 28, 0),
-          decoration: BoxDecoration(color: PawColors.tileFor(a.id), borderRadius: BorderRadius.circular(32)),
+          decoration: BoxDecoration(color: PawColors.tileFor(a.id), borderRadius: webRadius),
           child: wide
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    DogAvatar(id: a.id, size: 210),
+                    DogAvatar(id: a.id, size: 156),
                     const SizedBox(width: 28),
                     Expanded(
-                      child: Padding(padding: const EdgeInsets.only(bottom: 28), child: words),
+                      child: Padding(padding: const EdgeInsets.only(bottom: 16), child: words),
                     ),
                   ],
                 )
@@ -321,9 +322,9 @@ class _Friends extends StatelessWidget {
                                 PawChip(
                                   t.confirmed ? t.text : '${t.text}（待確認）',
                                   icon: switch (t.kind) {
-                                    TieKind.avoid => Icons.block_rounded,
-                                    TieKind.together => Icons.favorite_rounded,
-                                    TieKind.cage => Icons.home_rounded,
+                                    TieKind.avoid => CupertinoIcons.nosign,
+                                    TieKind.together => CupertinoIcons.heart_fill,
+                                    TieKind.cage => CupertinoIcons.house_fill,
                                   },
                                   color: switch (t.kind) {
                                     TieKind.avoid => PawColors.lemon,
@@ -337,7 +338,7 @@ class _Friends extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: PawColors.muted),
+                    const Icon(CupertinoIcons.chevron_forward, color: PawColors.muted),
                   ],
                 ),
               ),
@@ -353,11 +354,11 @@ class _Life extends StatelessWidget {
   final DogProfile p;
 
   static (IconData, Color, Color) _look(LifeKind k) => switch (k) {
-    LifeKind.intake => (Icons.home_rounded, PawColors.blue, PawColors.ink),
-    LifeKind.walk => (Icons.directions_walk_rounded, PawColors.mint, PawColors.ink),
-    LifeKind.pause => (Icons.pause_rounded, PawColors.dangerTint, PawColors.danger),
-    LifeKind.release => (Icons.check_rounded, PawColors.mint, PawColors.ink),
-    LifeKind.said => (Icons.mic_rounded, PawColors.lilac, PawColors.ink),
+    LifeKind.intake => (CupertinoIcons.house_fill, PawColors.blue, PawColors.ink),
+    LifeKind.walk => (CupertinoIcons.arrow_right_circle_fill, PawColors.mint, PawColors.ink),
+    LifeKind.pause => (CupertinoIcons.pause_fill, PawColors.dangerTint, PawColors.danger),
+    LifeKind.release => (CupertinoIcons.checkmark, PawColors.mint, PawColors.ink),
+    LifeKind.said => (CupertinoIcons.mic_fill, PawColors.lilac, PawColors.ink),
   };
 
   @override

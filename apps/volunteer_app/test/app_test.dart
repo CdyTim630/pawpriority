@@ -55,6 +55,8 @@ void main() {
   Future<void> enter(WidgetTester t, FakeServer server, {double textScale = 1, Size size = const Size(390, 844)}) async {
     await open(t, server, textScale: textScale, size: size);
     await t.scrollUntilVisible(find.text('小美'), 80, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('小美'));
+    await t.pumpAndSettle();
     await t.tap(find.text('小美'));
     await t.pumpAndSettle();
   }
@@ -239,13 +241,13 @@ void main() {
     expect(find.text('阿財有看到血嗎？'), findsNothing);
     await t.tap(find.text('完成'));
     await t.pumpAndSettle();
-    expect(find.text('我的任務'), findsOneWidget);
+    expect(find.text('小美的任務'), findsWidgets);
   });
 
-  testWidgets('底部中間的麥克風在兩頁都能按，不預設狗；回來後馬上更新任務', (t) async {
+  testWidgets('底部中間的麥克風在每一頁都能按，不預設狗；回來後馬上更新任務', (t) async {
     final server = FakeServer();
     await enter(t, server);
-    for (final tab in ['狗狗', '我的任務']) {
+    for (final tab in ['放風單', '班表', '狗狗', '任務']) {
       await t.tap(find.text(tab));
       await t.pumpAndSettle();
       await t.tap(find.byType(MicButton));

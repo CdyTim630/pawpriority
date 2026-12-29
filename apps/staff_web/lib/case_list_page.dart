@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -88,14 +89,14 @@ class _CaseListState extends State<_CaseList> with PageActions {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text('案件 ${list.open.length}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-                  if (late > 0) PawChip('$late 件已超時', color: PawColors.danger, textColor: Colors.white, icon: Icons.alarm_rounded),
+                  if (late > 0) PawChip('$late 件已超時', color: PawColors.danger, textColor: Colors.white, icon: CupertinoIcons.alarm_fill),
                 ],
               ),
               if (draft == null && list.open.length > 1)
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
                   onPressed: busy ? null : () => setState(() => _draft = _ids),
-                  icon: const Icon(Icons.swap_vert_rounded),
+                  icon: const Icon(CupertinoIcons.arrow_up_arrow_down),
                   label: const Text('調整順序', style: TextStyle(fontSize: 16)),
                 ),
             ],
@@ -113,7 +114,7 @@ class _CaseListState extends State<_CaseList> with PageActions {
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: NoticeBar(
-                  icon: Icons.swap_vert_rounded,
+                  icon: CupertinoIcons.arrow_up_arrow_down,
                   color: PawColors.blue,
                   text: '$who調過順序：${list.orderReason}',
                   action: TextButton(
@@ -123,7 +124,7 @@ class _CaseListState extends State<_CaseList> with PageActions {
                   ),
                 ),
               ),
-            if (list.open.isEmpty) const NoticeBar(icon: Icons.check_circle_rounded, color: PawColors.mint, text: '沒有等看診的狗。'),
+            if (list.open.isEmpty) const NoticeBar(icon: CupertinoIcons.checkmark_circle_fill, color: PawColors.mint, text: '沒有等看診的狗。'),
             for (final (i, c) in list.open.indexed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -154,7 +155,7 @@ class _CaseListState extends State<_CaseList> with PageActions {
       if (_changed)
         const Padding(
           padding: EdgeInsets.only(bottom: 14),
-          child: NoticeBar(icon: Icons.sync_problem_rounded, text: '清單剛剛有變動。請按「取消」看新的清單，再調整。'),
+          child: NoticeBar(icon: CupertinoIcons.arrow_2_squarepath, text: '清單剛剛有變動。請按「取消」看新的清單，再調整。'),
         ),
       ReorderableListView.builder(
         shrinkWrap: true,
@@ -176,7 +177,7 @@ class _CaseListState extends State<_CaseList> with PageActions {
                     index: i,
                     child: const MouseRegion(
                       cursor: SystemMouseCursors.grab,
-                      child: SizedBox.square(dimension: 48, child: Icon(Icons.drag_indicator_rounded, color: PawColors.muted)),
+                      child: SizedBox.square(dimension: 48, child: Icon(CupertinoIcons.line_horizontal_3, color: PawColors.muted)),
                     ),
                   ),
                   if (byId[draft[i]] case final c?) ...[
@@ -200,13 +201,13 @@ class _CaseListState extends State<_CaseList> with PageActions {
                     tooltip: '往前',
                     constraints: const BoxConstraints.tightFor(width: 48, height: 48),
                     onPressed: i == 0 ? null : () => _move(i, i - 1),
-                    icon: const Icon(Icons.arrow_upward_rounded),
+                    icon: const Icon(CupertinoIcons.arrow_up),
                   ),
                   IconButton(
                     tooltip: '往後',
                     constraints: const BoxConstraints.tightFor(width: 48, height: 48),
                     onPressed: i == draft.length - 1 ? null : () => _move(i, i + 1),
-                    icon: const Icon(Icons.arrow_downward_rounded),
+                    icon: const Icon(CupertinoIcons.arrow_down),
                   ),
                 ],
               ),
@@ -265,9 +266,9 @@ class _CaseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: pawRadius,
-      side: c.overdue ? const BorderSide(color: PawColors.danger, width: 2) : BorderSide.none, // 綠級也可能等太久
+    shape: const RoundedRectangleBorder(
+      borderRadius: webRadius,
+      side: BorderSide(color: hairline),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -293,7 +294,7 @@ class _CaseRow extends StatelessWidget {
               const SizedBox(width: 14),
               if (box.maxWidth >= 480) ...[
                 c.dog == null
-                    ? const SizedBox.square(dimension: 56, child: Icon(Icons.help_outline_rounded, size: 36, color: PawColors.muted))
+                    ? const SizedBox.square(dimension: 56, child: Icon(CupertinoIcons.question_circle, size: 36, color: PawColors.muted))
                     : DogTile(c.dog!.id, size: 56),
                 const SizedBox(width: 14),
               ],
@@ -325,7 +326,7 @@ class _CaseRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 56, child: Icon(Icons.chevron_right_rounded, color: PawColors.muted)),
+              const SizedBox(height: 56, child: Icon(CupertinoIcons.chevron_forward, color: PawColors.muted)),
             ],
           ),
         ),

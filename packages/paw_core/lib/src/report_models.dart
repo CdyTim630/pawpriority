@@ -61,6 +61,15 @@ class Answered {
   final Report? report;
 }
 
+/// 這句話填進了哪一張放風單。
+class SheetRef {
+  SheetRef.fromJson(Json j) : roundId = j['round_id'] as int, animalId = j['animal_id'] as int, name = j['name'] as String;
+
+  final int roundId;
+  final int animalId;
+  final String name;
+}
+
 class Report {
   Report.fromJson(Json j)
     : id = j['id'] as int,
@@ -71,6 +80,7 @@ class Report {
       results = _list(j['results'], ReportResult.fromJson),
       disputed = j['disputed'] as bool? ?? false,
       fromPhoto = j['from_photo'] as bool? ?? false,
+      sheets = _list(j['sheets'] ?? const <Object>[], SheetRef.fromJson),
       question = j['question'] == null ? null : FollowUp.fromJson(j['question'] as Json);
 
   final int id;
@@ -86,7 +96,8 @@ class Report {
   final bool disputed;
 
   /// 便便照片，不是用說的。
-  final bool fromPhoto;
+  final bool fromPhoto; // 便便或傷口照片
+  final List<SheetRef> sheets;
   final FollowUp? question;
 }
 

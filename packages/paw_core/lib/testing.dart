@@ -22,8 +22,10 @@ Map<String, Object?> fakeReport({
   List<Object> results = const [],
   Object? question,
   String text = '阿財今天有拉稀',
+  List<Object> sheets = const [],
 }) => {
   'id': 1, 'text': text, 'ai_status': status, 'emergency': emergency, 'alert': alert, 'results': results, 'question': question, //
+  'sheets': sheets,
 };
 
 Map<String, Object?> fakeEmergency(int id, String clientId, {String who = '小美', Object? animal, List<String> quotes = const []}) => {
@@ -41,7 +43,8 @@ Map<String, Object?> fakeCase(int id, String name, {String level = 'green', Stri
   'level_label': '',
   'infectious': id == 8, //
   'status': status, 'symptoms': ['拉稀'], 'line': line ?? '$name一直拉稀。', 'line_by_ai': true, 'summary_state': 'ready',
-  'reason': '綠級・剛回報', 'see_within_min': level == 'orange' ? 15 : 120, 'alerted_at': null, 'reporters': ['阿傑'],
+  'reason': '綠級・剛回報', 'see_within_min': level == 'orange' ? 15 : null,
+  'next_visit': level == 'orange' ? null : '排進星期一看診（1/11）', 'alerted_at': null, 'reporters': ['阿傑'],
   'entries': [
     {'at': '2027-01-09T08:50:00+08:00', 'user_name': '小安', 'kind': 'alert', 'text': '按下急件'},
     {'at': '2027-01-09T09:00:00+08:00', 'user_name': '阿傑', 'kind': 'said', 'text': '$name今天有拉稀'},
@@ -95,6 +98,23 @@ class FakeServer {
   String outStatus = 'ready';
   String outText = '09:30 可以出籠';
   Map<String, Object?>? publishError;
+
+  /// 小美今天第一隻狗走到哪了。
+  String walk = 'waiting';
+
+  /// 不讓小美打勾的原因。
+  String? refuseWalk;
+
+  /// 小黑的放風單填了什麼；null 是還沒填。confirmed 是志工送出過了。
+  Map<String, Map<String, Object?>>? record;
+  bool recordFilling = false;
+  bool recordConfirmed = false;
+
+  /// 送出放風單時，後端回的處理結果編號。
+  int? recordReport;
+
+  /// 志工明天以後的時段；班表只排到明天。
+  List<Map<String, Object?>> laterShifts = [];
 
   /// 完全斷線，直到改回 false。
   bool offline = false;
@@ -167,6 +187,12 @@ class FakeServer {
         {'id': 'loose', 'label': '不成形的'},
       ]);
     }
+    if (path == '/demo/wound-samples') {
+      return _json([
+        {'id': 'scrape', 'label': '小擦傷（示意圖）'},
+      ]);
+    }
+    if (path.startsWith('/demo/wound-samples/')) return http.Response.bytes(fakePhoto, 200);
     if (path.startsWith('/demo/stool-samples/')) return http.Response.bytes(fakePhoto, 200);
     if (path == '/demo/utterances') return _json(['阿財今天有拉稀', '布丁先走，小黑才肯跟上']);
     final id = int.tryParse(req.headers['X-Demo-User'] ?? '');
@@ -176,6 +202,7 @@ class FakeServer {
       final body = switch (path) {
         '/transcriptions' => '<${req.bodyBytes.length} bytes>',
         '/stool-photos' => '${req.url.queryParameters['loose']} <${req.bodyBytes.length} bytes>',
+        '/wound-photos' => '${req.url.queryParameters['part']} ${req.url.queryParameters['size']} <${req.bodyBytes.length} bytes>',
         _ => req.body,
       };
       requests.add('${req.method} $path $body'.trim());
@@ -189,6 +216,14 @@ class FakeServer {
       if (dropReportReplies > 0) {
         dropReportReplies--;
         throw http.ClientException('reply lost');
+      }
+    }
+
+    if ((req.method, path) == ('POST', '/wound-photos') && rejectReport == null) {
+      final q = req.url.queryParameters;
+      if (reports.every((r) => r['client_id'] != q['client_id'])) {
+        final wound = (part: WoundPart.values.byName(q['part']!), size: WoundSize.values.byName(q['size']!));
+        reports.add({...q, 'text': woundText(wound), 'photo': true});
       }
     }
 
@@ -238,8 +273,47 @@ class FakeServer {
           'now': _now,
           'schedule_id': publishedId,
           'rounds': _myRounds(),
-          'shifts': [_shifts.first],
+          'shifts': [_shifts.first, ...laterShifts],
+          'scheduled_days': ['2027-01-09', '2027-01-10'],
         });
+      case ('GET', '/walk-sheet'):
+        return _json({
+          'now': _now,
+          'schedule_id': publishedId,
+          'rounds': [
+            {
+              ..._rounds[0],
+              'rows': [
+                {'user_name': '阿傑', 'mine': false, 'task': _task(2, '布丁', walk: 'out')},
+                {'user_name': '小美', 'mine': true, 'task': _task(1, '小黑', walk: walk, status: outStatus, text: outText, sheet: _sheet)},
+              ],
+            },
+            {
+              ..._rounds[1],
+              'rows': [
+                {'user_name': '阿傑', 'mine': false, 'task': _task(3, '阿福', status: 'wait_corridor', text: '先別出籠，等小黑回籠、走道清空')},
+              ],
+            },
+          ],
+          'paused': [_dog(8, '豆豆', 'B', paused: true)],
+        });
+      case ('PUT', '/me/walks/1'):
+        if (refuseWalk != null) return _json({'detail': refuseWalk}, 409);
+        walk = (jsonDecode(req.body) as Map)['state'] as String;
+        return http.Response('', 204);
+      case ('GET', '/walk-sheet/print'):
+        return http.Response('<html>print</html>', 200);
+      case ('GET', '/walk-records/1/1'):
+        final answer = _json(_record());
+        recordFilling = false; // 下一次來就填好了
+        return answer;
+      case ('PUT', '/walk-records/1/1'):
+        final cells = (jsonDecode(req.body) as Map)['cells'] as Map;
+        record = {
+          for (final e in cells.entries) e.key as String: {'codes': (e.value as Map)['codes'], 'with_id': (e.value as Map)['with_id']},
+        };
+        recordConfirmed = true;
+        return _json({'report_id': recordReport});
       case ('GET', '/schedules'):
         return _json({
           'now': _now,
@@ -297,7 +371,7 @@ class FakeServer {
         return _json(emergencies.first);
       case ('POST', '/transcriptions'):
         return _json({'text': heard});
-      case ('POST', '/reports' || '/stool-photos'):
+      case ('POST', '/reports' || '/stool-photos' || '/wound-photos'):
         if (rejectReport != null) return _json({'detail': rejectReport}, 422);
         return _json({'id': 1}, 202);
       case ('GET', '/reports/1'):
@@ -347,7 +421,7 @@ class FakeServer {
               {'score': s, 'label': l, 'action': a},
           ],
         });
-      case ('GET', _) when path.startsWith('/stool-photos/'):
+      case ('GET', _) when path.startsWith('/stool-photos/') || path.startsWith('/wound-photos/'):
         return http.Response.bytes(fakePhoto, 200);
       case ('PUT', _) when path.startsWith('/stool-photos/'):
         final s = stools.firstWhere((s) => path.contains('/${s['id']}/'));
@@ -358,7 +432,7 @@ class FakeServer {
         return _json({
           'approved_by_vet': false,
           'levels': [
-            for (final (l, m) in const [('red', 0), ('orange', 15), ('yellow', 60), ('green', 120)]) {'level': l, 'see_within_min': m},
+            for (final (l, m) in const [('red', 0), ('orange', 15), ('yellow', 60), ('green', null)]) {'level': l, 'see_within_min': m},
           ],
           'symptoms': [
             {'label': '叫不醒', 'level': 'red', 'infectious': false},
@@ -531,10 +605,74 @@ class FakeServer {
         ],
         'out_status': outStatus,
         'out_text': outText,
+        'walk': walk,
+        'sheet': _sheet,
       },
     },
     {..._rounds[1], 'present': true, 'task': null},
   ];
+
+  String get _sheet => recordFilling
+      ? 'filling'
+      : recordConfirmed
+      ? 'confirmed'
+      : record == null
+      ? 'none'
+      : 'draft';
+
+  static const _form = [
+    ('willing', '走動意願', [('eager', '主動走', true, null), ('coax', '要鼓勵', false, null)], '主動走'),
+    ('dogs', '和其他狗', [('fine', '融洽', true, null), ('conflict', '不融洽', false, null)], null),
+    ('stool', '大便', [('normal', '正常', true, null), ('bloody', '血便', false, 'bloody_stool')], '正常'),
+    ('looks', '外觀異常', [('ok', '沒有異常', true, null), ('dull', '精神不振', false, 'unclear'), ('skin', '皮膚異常', false, 'unclear')], '沒有異常'),
+  ];
+
+  Map<String, Object?> _record() => {
+    'now': _now,
+    'animal': _dog(1, '小黑', 'A'),
+    'coat': '全黑',
+    'round': _rounds[0],
+    'user_name': '小美',
+    'out_at': '2027-01-09T01:35:00Z',
+    'back_at': walk == 'back' ? '2027-01-09T02:10:00Z' : null,
+    'care': ['怕打雷'],
+    'paused': null,
+    'state': _sheet,
+    'ai_failed': false,
+    'first': false,
+    'said': [if (record != null) '小黑要用哄的，大便正常'],
+    'fields': [
+      for (final (code, label, options, last) in _form)
+        {
+          'code': code, 'label': label, 'section': '', 'multi': code == 'looks', //
+          'options': [
+            for (final (c, l, usual, symptom) in options)
+              {'code': c, 'label': l, 'usual': usual, 'with_dog': c == 'conflict', 'symptom': symptom},
+          ],
+          'codes': recordFilling ? <String>[] : record?[code]?['codes'] ?? <String>[],
+          'with_id': record?[code]?['with_id'],
+          'text': '',
+          'quotes': [?record?[code]?['quote']],
+          'last': last == null ? null : {'date': '2027-01-02', 'text': last},
+          'mark': recordFilling ? null : record?[code]?['mark'],
+        },
+    ],
+    'note': '',
+    'confirmed_at': recordConfirmed ? '2027-01-09T02:15:00Z' : null,
+  };
+
+  static Map<String, Object?> _task(
+    int id,
+    String name, {
+    String walk = 'waiting',
+    String status = 'ready',
+    String text = '',
+    String sheet = 'none',
+  }) => {
+    'animal': _dog(id, name, 'A'),
+    'notes': <Object>[], //
+    'out_status': status, 'out_text': text, 'walk': walk, 'sheet': sheet,
+  };
 
   Map<String, Object?> _schedule(int id, {required bool draft}) => {
     'id': id,

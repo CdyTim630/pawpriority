@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -114,7 +115,7 @@ class _EmergencyHostState extends State<EmergencyHost> {
           color: PawColors.canvas,
           child: Padding(
             padding: EdgeInsets.all(12),
-            child: NoticeBar(icon: Icons.wifi_off_rounded, text: '連不上伺服器，現在收不到急件通知，請留意值班電話。', color: PawColors.lemon),
+            child: NoticeBar(icon: CupertinoIcons.wifi_slash, text: '連不上伺服器，現在收不到急件通知，請留意值班電話。', color: PawColors.lemon),
           ),
         ),
       // 自成一個範圍，頁面的遮蔽才不會讓報讀跳過上面的急件
@@ -184,7 +185,7 @@ class _HandlingBarState extends State<_HandlingBar> {
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
     ),
     onPressed: () => setState(() => _called = who),
-    icon: const Icon(Icons.call_rounded, size: 18),
+    icon: const Icon(CupertinoIcons.phone_fill, size: 18),
     label: Text('打給$who'),
   );
 
@@ -204,9 +205,9 @@ class _HandlingBarState extends State<_HandlingBar> {
           a.caseStatus == 'at_hospital' ? '在外院' : '獸醫看診',
           '看完',
         ].indexed) ...[
-          if (i > 0) const Icon(Icons.chevron_right_rounded, size: 18, color: PawColors.muted),
+          if (i > 0) const Icon(CupertinoIcons.chevron_forward, size: 18, color: PawColors.muted),
           Icon(
-            i < step ? Icons.check_circle_rounded : Icons.circle_outlined,
+            i < step ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
             size: 17,
             color: i < step ? PawColors.danger : PawColors.muted,
           ),
@@ -266,7 +267,7 @@ class _HandlingBarState extends State<_HandlingBar> {
               : Row(
                   spacing: 14,
                   children: [
-                    const Icon(Icons.emergency_rounded, size: 26, color: PawColors.danger),
+                    const Icon(CupertinoIcons.exclamationmark_octagon_fill, size: 26, color: PawColors.danger),
                     Expanded(child: text),
                     actions,
                   ],
@@ -297,7 +298,7 @@ class _AlertRowState extends State<_AlertRow> {
   /// 志工說按錯了，不是紅色。帶班者可能已經去找人，所以還是要按一下才消失。
   Widget _withdrawn() => Row(
     children: [
-      const Icon(Icons.undo_rounded, size: 28),
+      const Icon(CupertinoIcons.arrow_uturn_left, size: 28),
       const SizedBox(width: 16),
       Expanded(
         child: Text(
@@ -357,7 +358,7 @@ class _AlertRowState extends State<_AlertRow> {
       OutlinedButton.icon(
         style: plain,
         onPressed: () => setState(() => _called = true),
-        icon: const Icon(Icons.call_rounded, size: 20),
+        icon: const Icon(CupertinoIcons.phone_fill, size: 20),
         label: Text('打給${alert.userNames.first}'),
       ),
     ];
@@ -375,7 +376,7 @@ class _AlertRowState extends State<_AlertRow> {
             )
           : Row(
               children: [
-                const Icon(Icons.emergency_rounded, color: Colors.white, size: 40),
+                const Icon(CupertinoIcons.exclamationmark_octagon_fill, color: Colors.white, size: 40),
                 const SizedBox(width: 16),
                 Expanded(child: text),
                 const SizedBox(width: 16),

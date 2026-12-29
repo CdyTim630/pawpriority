@@ -44,8 +44,9 @@ class EmergencyOut(BaseModel):
     acked_by_name: str | None
     withdrawn: bool  # 志工說按錯了
     case_status: str  # 獸醫處理到哪裡
-    see_within_min: int  # 分級表寫的時間；0 是馬上
-    see_by: str  # 最晚幾點要看
+    see_within_min: int | None  # 分級表寫的時間；0 是馬上，null 是排進下次看診
+    see_by: str | None  # 最晚幾點要看
+    next_visit: str | None  # 獸醫調成綠級後：排進哪天看診
 
 
 def show(db: Session, alert: EmergencyAlert, same_case: list[EmergencyAlert] | None = None) -> EmergencyOut:
@@ -59,6 +60,7 @@ def show(db: Session, alert: EmergencyAlert, same_case: list[EmergencyAlert] | N
         quotes=e.report_quotes, acked_at=alert.acked_at and alert.acked_at.astimezone(tz).isoformat(),
         acked_by_name=alert.acked_by and db.get(User, alert.acked_by).name, withdrawn=e.status == "withdrawn", case_status=e.status,
         see_within_min=triage.see_within(e.level), see_by=triage.see_by(e.level, e.opened_at),
+        next_visit=triage.next_visit(e.level),
     )
 
 

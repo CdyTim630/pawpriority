@@ -1,4 +1,4 @@
-"""不連網。回 mock/utterances.json 的答案；不認得的句子當作聽不懂。"""
+"""不連網。回 mock/utterances.json 和 walk_utterances.json 的答案；不認得的句子當作聽不懂。"""
 import json
 
 from .. import seed
@@ -14,7 +14,7 @@ class MockProvider:
         from ..stool import clean
 
         for s in stool.table()["samples"]:
-            if clean((settings.mock_dir / "stool" / f"{s['id']}.jpg").read_bytes())[0] == jpeg:
+            if clean((settings.mock_dir / "stool" / f"{s['id']}.jpg").read_bytes(), 0)[0] == jpeg:
                 return stool.answer(s["score"])
         raise BadOutput
 
@@ -30,7 +30,13 @@ class MockProvider:
         return json.dumps({"text": text}, ensure_ascii=False)
 
     def parse(self, text: str, names: dict[int, str], hint: int | None) -> str:
-        for u in seed.load("utterances")["utterances"]:
+        for u in [*seed.load("utterances")["utterances"], *seed.load("walk_utterances")["utterances"]]:
             if u["text"] == text:
                 return json.dumps({"facts": u["facts"]}, ensure_ascii=False)
+        raise BadOutput
+
+    def fill_sheet(self, text: str, names: dict[int, str], animal_id: int) -> str:
+        for u in seed.load("walk_utterances")["utterances"]:
+            if u["text"] == text:
+                return json.dumps({"cells": u["sheet"] if u["animal_id"] == animal_id else []}, ensure_ascii=False)
         raise BadOutput

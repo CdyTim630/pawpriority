@@ -76,6 +76,12 @@ enum OutStatus {
   };
 }
 
+/// 放風單上走到哪了。
+enum WalkState { waiting, out, back }
+
+/// 放風單填到哪了：還沒填、AI 填寫中、等志工確認、已送出。
+enum SheetState { none, filling, draft, confirmed }
+
 enum NoteKind { together, avoid, handler }
 
 class TaskNote {
@@ -89,12 +95,16 @@ class WalkTask {
     : animal = Animal.fromJson(j['animal'] as Json),
       notes = _list(j['notes'], TaskNote.fromJson),
       status = OutStatus.parse(j['out_status'] as String),
-      statusText = j['out_text'] as String;
+      statusText = j['out_text'] as String,
+      walk = WalkState.values.byName(j['walk'] as String),
+      sheet = SheetState.values.byName(j['sheet'] as String? ?? 'none');
 
   final Animal animal;
   final List<TaskNote> notes;
   final OutStatus status;
   final String statusText;
+  final WalkState walk;
+  final SheetState sheet;
 }
 
 class MyRound {
@@ -115,12 +125,70 @@ class MyAssignments {
     : now = j['now'] as String,
       scheduleId = j['schedule_id'] as int?,
       rounds = _list(j['rounds'], MyRound.fromJson),
-      shifts = _list(j['shifts'], WorkShift.fromJson);
+      shifts = _list(j['shifts'], WorkShift.fromJson),
+      scheduledDays = (j['scheduled_days'] as List).cast<String>().toSet();
 
   final String now;
   final int? scheduleId;
   final List<MyRound> rounds;
   final List<WorkShift> shifts;
+
+  /// 已發布的班表排到哪幾天。不在裡面的是還沒排，不是沒排到。
+  final Set<String> scheduledDays;
+
+  String get today => now.substring(0, 10);
+
+  /// 從今天起的七天。
+  List<String> get week {
+    final first = DateTime.parse('${today}T00:00:00Z');
+    return [for (var i = 0; i < 7; i++) first.add(Duration(days: i)).toIso8601String().substring(0, 10)];
+  }
+
+  WorkShift? shiftOn(String day) => shifts.where((s) => s.date == day).firstOrNull;
+  List<MyRound> roundsOn(String day) => [
+    for (final r in rounds)
+      if (r.time.date == day) r,
+  ];
+
+  /// 這天要帶的狗。
+  List<WalkTask> dogsOn(String day) => [
+    for (final r in roundsOn(day))
+      if (r.present) ?r.task,
+  ];
+}
+
+/// 今天的放風單：每一輪誰帶哪隻、走到哪了。
+class WalkSheet {
+  WalkSheet.fromJson(Json j)
+    : now = j['now'] as String,
+      scheduleId = j['schedule_id'] as int?,
+      rounds = _list(j['rounds'], SheetRound.fromJson),
+      paused = _list(j['paused'], Animal.fromJson);
+
+  final String now;
+  final int? scheduleId;
+  final List<SheetRound> rounds;
+
+  /// 今天先不要帶的狗。
+  final List<Animal> paused;
+
+  int count(WalkState s) => [for (final r in rounds) ...r.rows].where((x) => x.task.walk == s).length;
+}
+
+class SheetRound {
+  SheetRound.fromJson(Json j) : id = j['round_id'] as int, time = RoundTime.fromJson(j), rows = _list(j['rows'], SheetRow.fromJson);
+
+  final int id;
+  final RoundTime time;
+  final List<SheetRow> rows;
+}
+
+class SheetRow {
+  SheetRow.fromJson(Json j) : userName = j['user_name'] as String, mine = j['mine'] as bool, task = WalkTask.fromJson(j['task'] as Json);
+
+  final String userName;
+  final bool mine;
+  final WalkTask task;
 }
 
 // --- 管理端 ---

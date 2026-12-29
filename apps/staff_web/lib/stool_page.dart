@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -79,34 +80,50 @@ class _StoolPageState extends State<StoolPage> {
       ];
       return LayoutBuilder(
         builder: (_, box) => ListView(
-          padding: EdgeInsets.all(box.maxWidth >= 720 ? 28 : 16),
+          padding: pagePadding(box.maxWidth),
           children: [
-            const Text('便便紀錄', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('便便紀錄', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                if (!list.approved) const DraftTag('幾分算拉稀是草案，未經獸醫核定'),
+              ],
+            ),
             const SizedBox(height: 4),
             const Text('AI 會判錯，請看照片。誰先看，照案件清單', style: TextStyle(fontSize: 16, color: PawColors.muted)),
             const SizedBox(height: 16),
-            if (!list.approved) const NoticeBar(icon: Icons.edit_note_rounded, text: '幾分算拉稀是草案，未經獸醫核定'),
-            const SizedBox(height: 14),
-            Section(
-              title: '篩選',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 12,
-                children: [
-                  DogSearch(onChanged: (q) => setState(() => _query = q)),
-                  _filter('時間', _When.values, _when, (v) => v.label, (v) => _when = v),
-                  _filter('分數', _Show.values, _show, (v) => v.label, (v) => _show = v),
-                  _filter('性別', _Sex.values, _sex, (v) => v.label, (v) => _sex = v),
-                ],
-              ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: DogSearch(onChanged: (q) => setState(() => _query = q)),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 20,
+              runSpacing: 10,
+              children: [
+                _filter('時間', _When.values, _when, (v) => v.label, (v) => _when = v),
+                _filter('性別', _Sex.values, _sex, (v) => v.label, (v) => _sex = v),
+                _filter('分數', _Show.values, _show, (v) => v.label, (v) => _show = v),
+              ],
             ),
             const SizedBox(height: 18),
             if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32),
-                child: Text(
-                  list.photos.isEmpty ? '還沒有照片。志工在 App 按「拍便便」就會出現在這裡' : '沒有符合的照片，換個條件試試',
-                  style: const TextStyle(fontSize: 17, color: PawColors.muted),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+                decoration: cardDecoration,
+                child: Column(
+                  spacing: 12,
+                  children: [
+                    const Icon(CupertinoIcons.camera, size: 44, color: PawColors.muted),
+                    Text(
+                      list.photos.isEmpty ? '還沒有照片。志工在 App 按「拍便便」就會出現在這裡' : '沒有符合的照片，換個條件試試',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 17, color: PawColors.muted),
+                    ),
+                  ],
                 ),
               )
             else ...[
@@ -146,19 +163,21 @@ class _StoolPageState extends State<StoolPage> {
     },
   );
 
-  Widget _filter<T>(String title, List<T> values, T now, String Function(T) label, void Function(T) set) => Wrap(
+  Widget _filter<T extends Object>(String title, List<T> values, T now, String Function(T) label, void Function(T) set) => Row(
+    mainAxisSize: MainAxisSize.min,
     spacing: 8,
-    runSpacing: 8,
-    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      for (final v in values)
-        ChoiceChip(
-          label: Text(label(v), style: const TextStyle(fontSize: 16)),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-          selected: v == now,
-          onSelected: (_) => setState(() => set(v)),
+      Text(title, style: const TextStyle(fontSize: 15, color: PawColors.muted)),
+      Flexible(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Segmented<T>(
+            value: now,
+            options: {for (final v in values) v: (null, label(v))},
+            onChanged: (v) => setState(() => set(v)),
+          ),
         ),
+      ),
     ],
   );
 }

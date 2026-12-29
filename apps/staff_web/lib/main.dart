@@ -28,9 +28,11 @@ class _StaffWebState extends State<StaffWeb> {
   @override
   Widget build(BuildContext context) => PawApp(
     title: 'PawPriority 管理與獸醫',
+    web: true,
     builder: (_, child) => EmergencyHost(api: widget.api, user: _user, onDog: (id) => _openDog.value = id, child: child),
     home: IdentityPage(
       api: widget.api,
+      plain: true,
       roles: const {Role.lead, Role.vet},
       subtitle: '帶班者進管理端，獸醫進獸醫端',
       onUser: (u) => _user.value = u,

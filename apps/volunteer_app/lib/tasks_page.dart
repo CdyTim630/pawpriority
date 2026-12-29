@@ -7,16 +7,29 @@ import 'emergency_center.dart';
 import 'home_page.dart';
 import 'ios.dart';
 import 'question_card.dart';
+import 'walk_button.dart';
 
 typedef _Today = ({MyAssignments mine, FollowUp? question});
 
-/// 我每一輪帶哪隻狗，只有已發布的班表。有題目要問我時，放在最上面。
+/// 今天我每一輪帶哪隻狗，只有已發布的班表。有題目要問我時，放在最上面。之後幾天在班表頁。
 class TasksPage extends StatelessWidget {
-  const TasksPage({super.key, required this.api, required this.user, required this.report, required this.changed, this.top, this.leading});
+  const TasksPage({
+    super.key,
+    required this.api,
+    required this.user,
+    required this.report,
+    required this.changed,
+    required this.onWeek,
+    this.top,
+    this.leading,
+  });
   final PawApi api;
   final PawUser user;
   final OpenReport report;
-  final Listenable changed;
+  final ChangeSignal changed;
+
+  /// 去班表頁看之後幾天。
+  final VoidCallback onWeek;
   final Widget? top;
   final Widget? leading;
 
@@ -58,55 +71,119 @@ class TasksPage extends StatelessWidget {
   );
 
   List<Widget> _tasks(MyAssignments data) {
-    if (data.scheduleId == null || data.rounds.isEmpty) {
+    final rounds = data.roundsOn(data.today), dogs = data.dogsOn(data.today), shift = data.shiftOn(data.today);
+    final next = data.week.skip(1).where((d) => data.shiftOn(d) != null || data.dogsOn(d).isNotEmpty).firstOrNull;
+    final coming = next == null ? null : _Next(data, next, onTap: onWeek);
+    if (data.scheduleId == null || rounds.isEmpty) {
       return [
         const Center(child: DogHero(ids: [6], size: 200)),
         const SizedBox(height: 20),
         Text(
-          data.scheduleId == null ? '班表還沒發布' : '這幾天沒有你的輪次',
+          data.scheduleId == null ? '班表還沒發布' : '今天沒有你的班',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
         ),
+        const SizedBox(height: 24),
+        ?coming,
       ];
     }
+    final back = dogs.where((d) => d.walk == WalkState.back).length;
+    final unsent = dogs.where((d) => d.walk == WalkState.back && d.sheet != SheetState.confirmed).length;
     return [
-      for (final day in {for (final r in data.rounds) r.time.date}) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 12),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(dayLabel(day, data.now), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              if (data.shifts.where((s) => s.date == day).firstOrNull case final s?)
-                Text(s.absent ? '你說這天不來' : '你的時段 ${s.hours}', style: const TextStyle(fontSize: 16, color: PawColors.muted)),
-            ],
-          ),
+      Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 12),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(dayLabel(data.today, data.now), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(
+              [
+                if (shift != null) shift.absent ? '你說這天不來' : '你的時段 ${shift.hours}',
+                if (back > 0 && back < dogs.length)
+                  '帶完 $back／${dogs.length} 隻'
+                else if (unsent > 0)
+                  '$unsent 張放風單還沒送出'
+                else if (back > 0)
+                  '都帶完了',
+              ].join('・'),
+              style: const TextStyle(fontSize: 16, color: PawColors.muted),
+            ),
+          ],
         ),
-        for (final r in data.rounds.where((r) => r.time.date == day))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: switch (r.task) {
-              final task? when r.present => _TaskCard(r.time, task, api: api, user: user, report: report),
-              _ => _EmptyRound(r),
-            },
-          ),
-      ],
+      ),
+      for (final r in rounds)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: switch (r.task) {
+            final task? when r.present => _TaskCard(r, task, api: api, user: user, report: report, changed: changed),
+            _ => _EmptyRound(r),
+          },
+        ),
+      ?coming,
     ];
   }
 }
 
-class _TaskCard extends StatelessWidget {
-  const _TaskCard(this.time, this.task, {required this.api, required this.user, required this.report});
-  final PawApi api;
-  final PawUser user;
-  final RoundTime time;
-  final WalkTask task;
-  final OpenReport report;
+/// 下一次什麼時候來，點了去班表頁。
+class _Next extends StatelessWidget {
+  const _Next(this.data, this.day, {required this.onTap});
+  final MyAssignments data;
+  final String day;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final dog = task.animal;
+    final shift = data.shiftOn(day), dogs = data.dogsOn(day);
+    return Material(
+      color: Colors.white,
+      borderRadius: pawRadius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            spacing: 14,
+            children: [
+              const Icon(CupertinoIcons.calendar, size: 28, color: PawColors.primary),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text('下次：${dayLabel(day, data.now)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text(
+                      [
+                        if (shift != null) shift.absent ? '你說這天不來' : shift.hours,
+                        if (dogs.isNotEmpty) '帶${dogs.map((d) => d.animal.name).join('、')}',
+                      ].join('・'),
+                      style: const TextStyle(fontSize: 16, color: PawColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(CupertinoIcons.chevron_forward, size: 20, color: PawColors.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskCard extends StatelessWidget {
+  const _TaskCard(this.round, this.task, {required this.api, required this.user, required this.report, required this.changed});
+  final PawApi api;
+  final PawUser user;
+  final MyRound round;
+  final WalkTask task;
+  final OpenReport report;
+  final ChangeSignal changed;
+
+  @override
+  Widget build(BuildContext context) {
+    final dog = task.animal, time = round.time, back = task.walk == WalkState.back;
     return Material(
       color: Colors.white,
       borderRadius: pawRadius,
@@ -137,7 +214,7 @@ class _TaskCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  DogAvatar(id: dog.id, size: 124),
+                  DogAvatar(id: dog.id, size: back ? 84 : 124), // 帶完的縮小，眼睛先看到下一隻
                 ],
               ),
             ),
@@ -147,10 +224,17 @@ class _TaskCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _StatusBar(task),
-                  for (final n in task.notes) CareLine(noteIcon(n.kind), n.text),
-                  if (dog.note != null) CareLine(CupertinoIcons.info_circle, dog.note!),
+                  if (!back) ...[
+                    for (final n in task.notes) CareLine(noteIcon(n.kind), n.text),
+                    if (dog.note != null) CareLine(CupertinoIcons.info_circle, dog.note!),
+                  ],
+                  WalkButton(api: api, user: user, roundId: round.id, task: task, changed: changed),
                   const SizedBox(height: 16),
-                  ReportButtons(dog, onSpeak: () => report(context, dog), onPhoto: () => report(context, dog, photo: true)),
+                  ReportButtons(
+                    dog,
+                    onSpeak: () => report(context, dog),
+                    onPhoto: (what) => report(context, dog, photo: what),
+                  ),
                 ],
               ),
             ),
@@ -168,6 +252,7 @@ class _StatusBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color, ink) = switch (task.status) {
+      OutStatus.ready when task.walk == WalkState.out => (CupertinoIcons.paw_solid, PawColors.blue, PawColors.ink),
       OutStatus.ready => (CupertinoIcons.checkmark_circle_fill, PawColors.mint, PawColors.ink),
       OutStatus.waitCorridor => (CupertinoIcons.hourglass, PawColors.lemon, PawColors.ink),
       OutStatus.hold => (CupertinoIcons.hand_raised_fill, PawColors.lemon, PawColors.ink),

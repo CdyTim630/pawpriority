@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paw_core/paw_core.dart';
 import 'package:paw_core/testing.dart';
 import 'package:staff_web/basis_page.dart';
 import 'package:staff_web/main.dart';
+import 'package:staff_web/print_html.dart';
 import 'package:staff_web/relation_graph.dart';
 
 const wide = Size(1280, 1400), narrow = Size(420, 900);
@@ -38,6 +40,7 @@ void main() {
     await t.tap(find.text('沒來'));
     await t.pumpAndSettle();
     expect(find.text('這天不會排給小美'), findsOneWidget);
+    expect(find.textContaining('會沒人帶'), findsOneWidget, reason: '改時間前就看得到哪隻狗受影響');
     await t.tap(find.text('只存時段'));
     await t.pumpAndSettle();
     expect(server.requests.single, 'PUT /shifts/2/2027-01-09 {"start":"09:00","end":"10:30","absent":true}');
@@ -60,6 +63,14 @@ void main() {
     expect(find.textContaining('已發布，志工會看到'), findsOneWidget);
   });
 
+  testWidgets('列印放風單：印後端給的那一頁', (t) async {
+    await open(t, '阿芳', FakeServer());
+    printedHtml = null;
+    await t.tap(find.text('列印放風單'));
+    await t.pumpAndSettle();
+    expect(printedHtml, '<html>print</html>');
+  });
+
   testWidgets('提問：資深不在由帶班者回答，在場只顯示進度', (t) async {
     final server = FakeServer()
       ..boardQuestion = {
@@ -78,14 +89,36 @@ void main() {
     await t.tap(find.text('可能不用了，請資深評估'));
     await t.pumpAndSettle();
     expect(server.requests.single, 'POST /questions/6/answer {"answer":"可能不用了，請資深評估"}');
-    expect(find.text('阿芳回答：可能不用了，請資深評估。規則沒有改變。'), findsOneWidget);
-    expect(find.text('不確定'), findsNothing);
+    // 班表比較高，卡片收起後會捲到畫面上方
+    expect(find.text('阿芳回答：可能不用了，請資深評估。規則沒有改變。', skipOffstage: false), findsOneWidget);
+    expect(find.text('不確定', skipOffstage: false), findsNothing);
 
     server.boardQuestion = {...server.boardQuestion!, 'answer': null, 'mine': false, 'asked_name': '小美'};
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();
-    expect(find.text('已經問小美，等回答。'), findsOneWidget);
-    expect(find.text('不確定'), findsNothing);
+    expect(find.text('已經問小美，等回答。', skipOffstage: false), findsOneWidget);
+    expect(find.text('不確定', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('滑鼠拖時段下緣：放開先開對話框，按了才存', (t) async {
+    final server = FakeServer();
+    await open(t, '阿芳', server);
+    final head = t.getCenter(find.text('09:00–10:30'));
+    // 小美那一欄最下面的把手
+    final column = find.byWidgetPredicate((w) => w is MouseRegion && w.cursor == SystemMouseCursors.resizeUpDown);
+    final ends = [for (var i = 0; i < column.evaluate().length; i++) t.getCenter(column.at(i))]
+      ..sort((a, b) => (a.dx - head.dx).abs().compareTo((b.dx - head.dx).abs()));
+    final bottom = ends.take(2).reduce((a, b) => a.dy > b.dy ? a : b);
+    final drag = await t.startGesture(bottom, kind: PointerDeviceKind.mouse);
+    // 一小時 74 點高
+    await drag.moveBy(const Offset(0, 37));
+    await drag.moveBy(const Offset(0, 37));
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(server.requests, isEmpty, reason: '放開不能直接存');
+    await t.tap(find.text('只存時段'));
+    await t.pumpAndSettle();
+    expect(server.requests.single, 'PUT /shifts/2/2027-01-09 {"start":"09:00","end":"11:30","absent":false}');
   });
 
   testWidgets('不能發布時說明原因', (t) async {
@@ -238,6 +271,9 @@ void main() {
     await t.tap(find.text('原本小美'));
     await t.pumpAndSettle();
     expect(find.text('小黑為什麼這樣排'), findsOneWidget);
+    await t.tap(find.textContaining('回班表'));
+    await t.pumpAndSettle();
+    expect(find.text('阿傑帶'), findsNWidgets(2), reason: '回來還是看狗');
   });
 
   testWidgets('班表在窄畫面、字放大 1.6 倍不破版', (t) async {

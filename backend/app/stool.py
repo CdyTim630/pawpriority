@@ -41,7 +41,7 @@ PREFIX = "拍了便便照片："
 
 
 # --- 照片 ---
-def clean(raw: bytes) -> tuple[bytes, bool]:
+def clean(raw: bytes, min_sharpness: float) -> tuple[bytes, bool]:
     """縮小、轉正、去掉拍攝地點等資訊。回傳（JPEG, 夠不夠清楚）。"""
     try:
         with Image.open(io.BytesIO(raw), formats=("JPEG", "PNG", "WEBP")) as im:
@@ -56,7 +56,7 @@ def clean(raw: bytes) -> tuple[bytes, bool]:
     bare.paste(turned)  # 只留畫素，不帶 EXIF
     out = io.BytesIO()
     bare.save(out, "JPEG", quality=85)
-    return out.getvalue(), sharpness(bare) >= table()["min_sharpness"]
+    return out.getvalue(), sharpness(bare) >= min_sharpness
 
 
 def sharpness(im: Image.Image) -> float:
@@ -145,6 +145,22 @@ def give_up_unfinished(db: Session) -> None:
 
 
 # --- 志工 ---
+def take_report(db: Session, user: User, client_id: UUID, animal_id: int, text: str) -> tuple[Report, bool]:
+    """照片的回報，不用請 AI 聽。回傳（回報, 是不是新的）；重送時回原本那筆。"""
+    new = db.scalar(
+        insert(Report)
+        .values(client_id=client_id, user_id=user.id, animal_hint_id=animal_id, text=text,
+                created_at=seed.demo_now(), ai_status="done", emergency=False, results=[])
+        .on_conflict_do_nothing(index_elements=["client_id"]).returning(Report.id)
+    )
+    if new is not None:
+        return db.get(Report, new), True
+    old = db.scalar(select(Report).where(Report.client_id == client_id))
+    if old.user_id != user.id:
+        raise HTTPException(409, "這筆回報的編號已經用過")
+    return old, False
+
+
 @router.post("/stool-photos", status_code=202)
 def send(
     client_id: UUID, animal_id: int, loose: Loose, db: Db, user: Volunteer, later: BackgroundTasks,
@@ -156,21 +172,12 @@ def send(
     if db.get(Animal, animal_id) is None:
         raise HTTPException(422, "找不到這隻狗")
     db.rollback()
-    jpeg, clear = clean(raw)
+    jpeg, clear = clean(raw, table()["min_sharpness"])
     serialize(db)
-    new = db.scalar(
-        insert(Report)
-        .values(client_id=client_id, user_id=user.id, animal_hint_id=animal_id, text=PREFIX + SAID[loose],
-                created_at=seed.demo_now(), ai_status="done", emergency=False, results=[])
-        .on_conflict_do_nothing(index_elements=["client_id"]).returning(Report.id)
-    )
-    if new is None:
-        old = db.scalar(select(Report).where(Report.client_id == client_id))  # 重送：回原本那筆
-        if old.user_id != user.id:
-            raise HTTPException(409, "這筆回報的編號已經用過")
-        return {"id": old.id}
-    report = db.get(Report, new)
-    photo = StoolPhoto(client_id=client_id, report_id=new, animal_id=animal_id, user_id=user.id, taken_at=seed.demo_now(), jpeg=jpeg,
+    report, new = take_report(db, user, client_id, animal_id, PREFIX + SAID[loose])
+    if not new:
+        return {"id": report.id}
+    photo = StoolPhoto(client_id=client_id, report_id=report.id, animal_id=animal_id, user_id=user.id, taken_at=seed.demo_now(), jpeg=jpeg,
                        loose=loose, state="pending" if clear else "unclear", ai_score=None, vet_score=None, vet_id=None, treated=False)
     db.add(photo)
     db.flush()
@@ -183,7 +190,7 @@ def send(
     db.commit()
     if clear:
         later.add_task(judge, photo.id, client_id)
-    return {"id": new}
+    return {"id": report.id}
 
 
 class SampleOut(BaseModel):

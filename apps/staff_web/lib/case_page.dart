@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -33,7 +34,7 @@ class CasePage extends StatelessWidget {
         child: TextButton.icon(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () => onOpen(null),
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const Icon(CupertinoIcons.chevron_back),
           label: const Text('案件清單', style: TextStyle(fontSize: 16)),
         ),
       ),
@@ -169,6 +170,7 @@ class _CaseViewState extends State<_CaseView> with PageActions {
                     children: [for (final q in c.askFirst) PawChip(q, color: PawColors.lemon, textColor: PawColors.ink)],
                   ),
                 ),
+              if (c.wounds.isNotEmpty) _wounds(),
               if (widget.stools case final s? when s.photos.isNotEmpty) _stools(s),
               _Summary(c, onRetry: busy ? null : () => run(() => widget.api.retrySummary(_me, c.id))),
               _Log(c),
@@ -185,21 +187,27 @@ class _CaseViewState extends State<_CaseView> with PageActions {
 
   Widget _head() => Container(
     padding: const EdgeInsets.all(20),
-    decoration: const BoxDecoration(color: Colors.white, borderRadius: pawRadius),
+    decoration: cardDecoration,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LevelBadge(c.level, size: 56),
-            const SizedBox(width: 16),
+            if (c.dog case final dog?) ...[DogTile(dog.id, size: 72), const SizedBox(width: 16)],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
                 children: [
-                  Text(c.title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                  Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(c.title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                      LevelBadge(c.level, size: 34),
+                    ],
+                  ),
                   if (c.dog case final dog?) ShelterTag(dog.shelterNo, size: 15),
                   if (c.about case final about?)
                     Text(
@@ -211,13 +219,12 @@ class _CaseViewState extends State<_CaseView> with PageActions {
                 ],
               ),
             ),
-            if (c.dog case final dog?) DogTile(dog.id, size: 72),
           ],
         ),
         if (c.otherCaseIds.isNotEmpty) ...[
           const SizedBox(height: 14),
           NoticeBar(
-            icon: Icons.content_copy_rounded,
+            icon: CupertinoIcons.doc_on_doc,
             text: '${c.dog!.name}還有其他案件沒放行。',
             action: TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -256,7 +263,7 @@ class _CaseViewState extends State<_CaseView> with PageActions {
     );
     final release = FilledButton.icon(
       onPressed: when(_release),
-      icon: const Icon(Icons.directions_walk_rounded),
+      icon: const Icon(CupertinoIcons.arrow_right_circle_fill),
       label: const Text('可以放風'),
     );
     return [
@@ -281,7 +288,7 @@ class _CaseViewState extends State<_CaseView> with PageActions {
         TextButton.icon(
           style: TextButton.styleFrom(minimumSize: const Size(64, 56)),
           onPressed: () => setState(() => _called = c.reporters.last),
-          icon: const Icon(Icons.call_rounded, size: 20),
+          icon: const Icon(CupertinoIcons.phone_fill, size: 20),
           label: Text('打給${c.reporters.last}', style: const TextStyle(fontSize: 17)),
         ),
       if (c.dog case final dog?)
@@ -292,6 +299,20 @@ class _CaseViewState extends State<_CaseView> with PageActions {
         ),
     ];
   }
+
+  Widget _wounds() => Section(
+    title: '傷口照片',
+    hint: '新的在前。部位和大小是志工選的，AI 沒有看照片。點一下可以放大',
+    child: ShowMore(
+      total: c.wounds.length,
+      first: 2,
+      unit: '張',
+      builder: (count) => StoolGrid(
+        count: count,
+        card: (i) => _WoundCard(c.wounds[i], api: widget.api, user: widget.user),
+      ),
+    ),
+  );
 
   Widget _stools(StoolList list) => Section(
     title: '便便照片',
@@ -317,16 +338,37 @@ class _CaseViewState extends State<_CaseView> with PageActions {
   Widget _levels() => Section(
     title: '改級別',
     hint: '志工的回報只會讓級別變急，調低要由你決定。分級表是草案，還沒有獸醫審核過',
-    child: Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    child: Column(
       children: [
         for (final l in CaseLevel.values)
-          ChoiceChip(
-            label: Text('${l.label}・${l.plain}', style: const TextStyle(fontSize: 16)),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          Semantics(
             selected: l == c.level,
-            onSelected: busy ? null : (_) => l == c.level ? null : _setLevel(l),
+            button: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: busy || l == c.level ? null : () => _setLevel(l),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(color: l == c.level ? PawColors.tint : null, borderRadius: BorderRadius.circular(10)),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: LevelBadge.colors(l).$1,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0x66000000)),
+                      ),
+                    ),
+                    Expanded(child: Text('${l.label}・${l.plain}', style: const TextStyle(fontSize: 16))),
+                    if (l == c.level) const Icon(CupertinoIcons.checkmark, size: 18, color: PawColors.primary),
+                  ],
+                ),
+              ),
+            ),
           ),
       ],
     ),
@@ -387,10 +429,20 @@ class _Summary extends StatelessWidget {
         : Section(title: '紀錄裡還沒提到', hint: '可以問${c.reporters.isEmpty ? '志工' : c.reporters.first}', child: _missing());
   }
 
-  Widget _missing() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [for (final m in c.missing) PawChip(m, color: PawColors.lemon, textColor: PawColors.ink)],
+  Widget _missing() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 6,
+    children: [
+      for (final m in c.missing)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            const Text('•', style: TextStyle(fontSize: 16, color: PawColors.muted)),
+            Expanded(child: Text(m, style: const TextStyle(fontSize: 16))),
+          ],
+        ),
+    ],
   );
 
   Widget _full() => switch (c.summaryState) {
@@ -442,6 +494,78 @@ class _Summary extends StatelessWidget {
       ),
     ),
   };
+}
+
+class _WoundCard extends StatelessWidget {
+  const _WoundCard(this.w, {required this.api, required this.user});
+  final WoundPhoto w;
+  final PawApi api;
+  final PawUser user;
+
+  String get _title => '${w.part}・${w.size}';
+  String get _by => '${plainDate(w.date)} ${w.time}・${w.userName}拍的';
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: webRadius,
+      side: BorderSide(color: hairline),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => _open(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StoolImage(key: ValueKey(w.id), api: api, user: user, id: w.id, wound: true, height: 170),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(_title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(_by, style: const TextStyle(fontSize: 15, color: PawColors.muted)),
+                if (!w.clear) const PawChip('有點模糊', color: PawColors.lemon, textColor: PawColors.ink),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _open(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(_title),
+      content: SizedBox(
+        width: 720,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 14,
+            children: [
+              ClipRRect(
+                borderRadius: webRadius,
+                child: StoolImage(api: api, user: user, id: w.id, wound: true, height: 460, fit: BoxFit.contain),
+              ),
+              Text(_by, style: const TextStyle(fontSize: 16, color: PawColors.muted)),
+              const VetDisclaimer(),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('關閉', style: TextStyle(fontSize: 16)),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Number extends StatelessWidget {

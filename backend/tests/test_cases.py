@@ -333,10 +333,30 @@ def test_waiting_for_ai_does_not_block_database(client, monkeypatch):
     assert asked
 
 
-def test_overdue_only_while_nobody_has_started(client):
-    """豆豆等了快兩天，級別是 120 分鐘內要看：清單要標出來；開始看診就不算。"""
+def test_green_goes_to_next_visit_and_is_never_overdue(client):
+    """豆豆是綠級，等了快兩天。獸醫週末不在，所以寫排進星期一，不算超時。"""
     c = case_of(client, "豆豆")
-    assert c["overdue"]
+    assert (c["see_within_min"], c["see_by"], c["overdue"], c["next_visit"]) == (None, None, False, "排進星期一看診（1/11）")
+    assert "等了" in c["reason"]  # 等多久還是要看得到
+
+
+def test_overdue_only_while_nobody_has_started(client):
+    """黃級以上照舊倒數；開始看診就不算。豆豆的案件是前天開的。"""
+    c = case_of(client, "豆豆")
+    c = patch(client, c["id"], level="yellow").json()
+    assert c["overdue"] and c["see_within_min"] == 60 and c["see_by"] and c["next_visit"] is None
     assert patch(client, c["id"], status="in_care").status_code == 200
     assert not case_of(client, "豆豆")["overdue"]
+
+
+@pytest.mark.parametrize("now, text", [
+    ("2027-01-11T08:00", "排進今天看診"), ("2027-01-11T16:59", "排進今天看診"),
+    ("2027-01-11T17:00", "排進星期二看診（1/12）"), ("2027-01-08T18:00", "排進星期一看診（1/11）"), ("2027-01-10T23:00", "排進星期一看診（1/11）"),
+])
+def test_next_visit_day(monkeypatch, now, text):
+    from datetime import datetime
+    from app import seed, triage
+    monkeypatch.setattr(seed, "demo_now", lambda: datetime.fromisoformat(now + ":00+08:00"))
+    assert triage.next_visit("green") == text
+    assert triage.next_visit("yellow") is None
 

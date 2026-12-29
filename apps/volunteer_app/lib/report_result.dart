@@ -19,6 +19,8 @@ class ReportResultView extends StatefulWidget {
     required this.inEmergency,
     required this.onAgain,
     this.again = '回報別件事',
+    this.onSheet,
+    this.canDispute = true,
   });
   final PawApi api;
   final PawUser user;
@@ -28,6 +30,12 @@ class ReportResultView extends StatefulWidget {
   final bool inEmergency;
   final VoidCallback onAgain;
   final String again;
+
+  /// 看這句話填好的放風單。
+  final ValueChanged<SheetRef>? onSheet;
+
+  /// 志工自己在放風單上點的，沒有「AI 聽錯了」。
+  final bool canDispute;
 
   @override
   State<ReportResultView> createState() => _ReportResultViewState();
@@ -134,6 +142,7 @@ class _ReportResultViewState extends State<ReportResultView> {
   Widget build(BuildContext context) {
     final r = _report;
     final q = r?.question;
+    final sheet = widget.onSheet == null || _pending || q != null || (r?.disputed ?? false) ? null : r?.sheets.firstOrNull;
     return Column(
       children: [
         Expanded(
@@ -184,7 +193,11 @@ class _ReportResultViewState extends State<ReportResultView> {
                 if (r.results.isEmpty && r.status == ReportStatus.done)
                   _gap(const NoticeBar(icon: CupertinoIcons.checkmark_circle_fill, color: PawColors.mint, text: '已記錄，沒有需要處理的事。')),
                 if (q != null) _gap(QuestionCard(q, title: '再問一題', onAnswer: _answering ? null : (c) => _answer(q, c))),
-                if (!r.disputed && !r.fromPhoto && !widget.inEmergency && r.results.any((x) => x.kind != ResultKind.unclear))
+                if (widget.canDispute &&
+                    !r.disputed &&
+                    !r.fromPhoto &&
+                    !widget.inEmergency &&
+                    r.results.any((x) => x.kind != ResultKind.unclear))
                   Center(
                     child: CupertinoButton(
                       minimumSize: const Size(48, 48),
@@ -219,9 +232,13 @@ class _ReportResultViewState extends State<ReportResultView> {
               ),
               Expanded(
                 child: _BottomButton(
-                  q == null ? '完成' : '跳過這題',
+                  sheet != null
+                      ? '看放風單'
+                      : q == null
+                      ? '完成'
+                      : '跳過這題',
                   strong: q == null && !(r?.disputed ?? false),
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: sheet != null ? () => widget.onSheet!(sheet) : () => Navigator.of(context).pop(),
                 ),
               ),
             ],

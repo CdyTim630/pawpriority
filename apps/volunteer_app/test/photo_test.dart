@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paw_core/paw_core.dart';
 import 'package:paw_core/testing.dart';
+import 'package:volunteer_app/body_picker.dart';
 import 'package:volunteer_app/device_store.dart';
 import 'package:volunteer_app/main.dart';
 import 'package:volunteer_app/photo_page.dart';
@@ -163,6 +164,95 @@ void main() {
     await shoot(t, '不是');
     expect(find.text('還沒送出。照片讀不到，請再拍一張'), findsOneWidget);
     expect(find.text('先存在手機裡'), findsNothing);
+  });
+
+  // --- 傷口 ---
+  final hurt = fakeReport(
+    results: [
+      {
+        'kind': 'health',
+        'text': '小黑：大傷口。已先暫停出門，等獸醫看過。',
+        'quote': '後腳，大約掌心大',
+        'animal_ids': [1],
+      },
+    ],
+  );
+
+  Future<void> shootWound(WidgetTester t, {bool byChip = false}) async {
+    await t.scrollUntilVisible(find.text('拍傷口'), 200, scrollable: find.byType(Scrollable).first);
+    await tap(t, find.text('拍傷口').first);
+    await t.scrollUntilVisible(find.text('拍照'), 120, scrollable: find.byType(Scrollable).last);
+    await tap(t, find.text('拍照'));
+    if (byChip) {
+      await t.scrollUntilVisible(find.text('後腳'), 120, scrollable: find.byType(Scrollable).last);
+      await tap(t, find.text('後腳'));
+    } else {
+      await t.ensureVisible(find.byKey(const Key('body')));
+      await t.pumpAndSettle();
+      final box = t.getRect(find.byKey(const Key('body')));
+      await t.tapAt(box.topLeft + Offset(92, 185) * (box.width / 340));
+      await t.pumpAndSettle();
+    }
+    await t.scrollUntilVisible(find.text('大約掌心大'), 120, scrollable: find.byType(Scrollable).last);
+    await tap(t, find.text('大約掌心大'));
+  }
+
+  testWidgets('拍傷口：在狗身上點部位、選大小，送出後看到暫停', (t) async {
+    final server = FakeServer()..reportSteps = [hurt];
+    await open(t, server);
+    await shootWound(t);
+    await tap(t, find.text('送出'));
+    expect(server.requests.single, 'POST /wound-photos hind palm <${fakePhoto.length} bytes>');
+    expect(find.text('小黑：大傷口。已先暫停出門，等獸醫看過。'), findsOneWidget);
+    expect(find.byType(VetDisclaimer), findsOneWidget);
+    expect(find.text('AI 聽錯了'), findsNothing);
+  });
+
+  testWidgets('拍傷口：部位和大小都選了才能送出；先提醒大量流血要按急件', (t) async {
+    final server = FakeServer();
+    await open(t, server);
+    await tap(t, find.text('拍傷口').first);
+    expect(find.textContaining('直接按右上角急件'), findsOneWidget);
+    await tap(t, find.text('小擦傷（示意圖）'));
+    await tap(t, find.text('送出'));
+    await tap(t, find.text('耳朵'));
+    await tap(t, find.text('送出'));
+    expect(server.reports, isEmpty);
+  });
+
+  testWidgets('拍傷口斷線：存手機，補送一筆，部位和大小不變', (t) async {
+    final server = FakeServer()..reportSteps = [hurt];
+    final store = MemoryStore();
+    await open(t, server, store: store);
+    await shootWound(t);
+    server.offline = true;
+    await tap(t, find.text('送出'));
+    expect(find.text('先存在手機裡'), findsOneWidget);
+    expect(find.text('拍了傷口照片：後腳，大約掌心大'), findsOneWidget);
+    server.offline = false;
+    await open(t, server, store: store);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect((server.reports.single['part'], server.reports.single['size']), ('hind', 'palm'));
+    expect(store.files, isEmpty);
+  });
+
+  testWidgets('拍傷口：小手機、字放大 1.6 倍不破版', (t) async {
+    final server = FakeServer()..reportSteps = [hurt];
+    await open(t, server, textScale: 1.6, size: const Size(320, 568));
+    await shootWound(t, byChip: true);
+    await tap(t, find.text('送出'));
+    expect(find.textContaining('大傷口'), findsOneWidget);
+  });
+
+  test('輪廓上每一塊都點得到，離太遠不算', () {
+    const at = {
+      WoundPart.head: Offset(300, 70), WoundPart.ear: Offset(238, 56), WoundPart.neck: Offset(246, 96), WoundPart.back: Offset(150, 90), //
+      WoundPart.belly: Offset(160, 125), WoundPart.front: Offset(214, 190), WoundPart.hind: Offset(92, 190), WoundPart.tail: Offset(24, 34),
+    };
+    at.forEach((part, p) => expect(partAt(p), part));
+    expect(at.keys.toSet(), WoundPart.values.toSet());
+    expect(partAt(const Offset(320, 200)), isNull);
   });
 
   testWidgets('小手機、字放大 1.6 倍不破版', (t) async {

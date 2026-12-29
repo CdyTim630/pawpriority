@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from . import ai, seed, triage
+from . import ai, seed, triage, wound_form
 from .ai.summary import ASK_FIRST, CHECKLIST
 from .db import SessionLocal
 from .deps import Db, Vet
@@ -163,8 +163,10 @@ class CaseOut(BaseModel):
     line: str  # 一行摘要
     line_by_ai: bool
     reason: str  # 為什麼排在這裡：只看級別、疑似傳染、等待時間
-    see_within_min: int  # 分級表寫的時間；0 是馬上
-    see_by: str  # 最晚幾點要看
+    see_within_min: int | None  # 分級表寫的時間；0 是馬上，null 是排進下次看診
+    see_by: str | None  # 最晚幾點要看
+    next_visit: str | None  # 綠級：排進哪天看診
+    wound_photos: int  # 有幾張傷口照片
     overdue: bool  # 還沒開始看，而且已經超過上面的時間
     alerted_at: str | None  # 志工按過急件的時間，例如 09:00
     reporters: list[str]
@@ -202,6 +204,7 @@ class MateOut(BaseModel):
 
 
 class CaseDetailOut(CaseOut):
+    wounds: list[wound_form.WoundOut]
     entries: list[EntryOut]
     summary: list[SentenceOut]
     missing: list[str]
@@ -221,7 +224,8 @@ def waited(e: HealthEvent) -> str:
 
 
 def overdue(e: HealthEvent) -> bool:
-    return e.status == "waiting" and seed.demo_now() - e.opened_at > timedelta(minutes=triage.see_within(e.level))
+    limit = triage.see_within(e.level)
+    return limit is not None and e.status == "waiting" and seed.demo_now() - e.opened_at > timedelta(minutes=limit)
 
 
 def show(db: Session, e: HealthEvent, log: list[Entry] | None = None) -> CaseOut:
@@ -239,6 +243,7 @@ def show(db: Session, e: HealthEvent, log: list[Entry] | None = None) -> CaseOut
     alerted = db.scalar(select(EmergencyAlert.created_at).where(EmergencyAlert.health_event_id == e.id).order_by(EmergencyAlert.id).limit(1))
     return CaseOut(
         id=e.id, animal=dog and PatientOut.of(dog), see_within_min=triage.see_within(e.level), see_by=triage.see_by(e.level, e.opened_at), overdue=overdue(e),
+        next_visit=triage.next_visit(e.level), wound_photos=wound_form.count(db, e.id),
         alerted_at=alerted and f"{alerted.astimezone(seed.demo_now().tzinfo):%H:%M}", reporters=list(dict.fromkeys(x.who for x in log if x.who)), level=e.level, level_label=level, infectious=e.infectious, status=e.status,
         symptoms=[label[s] for s in e.symptoms], line=line, line_by_ai=state == "ready", summary_state=state,
         reason="・".join([f"{level}級", *(["疑似傳染"] if e.infectious else []), waited(e)]),
@@ -264,7 +269,7 @@ def detail(db: Session, e: HealthEvent) -> CaseDetailOut:
         select(HealthEvent.id).where(HealthEvent.animal_id == e.animal_id, HealthEvent.id != e.id, HealthEvent.released_at.is_(None))
     )
     return CaseDetailOut(
-        **base.model_dump(), summary=summary, missing=missing, ask_first=[q for s in e.symptoms for q in ASK_FIRST.get(s, ())], other_case_ids=list(others),
+        **base.model_dump(), wounds=wound_form.of_case(db, e.id), summary=summary, missing=missing, ask_first=[q for s in e.symptoms for q in ASK_FIRST.get(s, ())], other_case_ids=list(others),
         entries=[EntryOut(at=x.at.astimezone(tz).isoformat(), user_name=x.who, kind=x.kind, text=x.text) for x in log],
         cagemates=[MateOut(animal=DogOut.model_validate(a), paused=a.id in paused, case_id=paused.get(a.id)) for a in mates],
     )
@@ -418,7 +423,7 @@ class SymptomOut(BaseModel):
 class LevelOut(BaseModel):
     level: Level
     label: str
-    see_within_min: int
+    see_within_min: int | None  # null 是排進下次看診
 
 
 class TriageOut(BaseModel):

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:paw_core/paw_core.dart';
 
+import 'body_picker.dart';
 import 'client_id.dart';
 import 'emergency_center.dart';
 import 'ios.dart';
@@ -26,12 +27,23 @@ Future<Uint8List?> phonePhoto({required bool camera}) async {
   return file?.readAsBytes();
 }
 
+/// 要拍什麼。
+enum PhotoOf {
+  stool('拍便便'),
+  wound('拍傷口');
+
+  const PhotoOf(this.title);
+  final String title;
+}
+
 /// 拍便便：拍一張 → 回答是不是稀的 → 送出。怎麼處理看志工的回答，AI 判分只是輔助。
+/// 拍傷口：拍一張 → 點部位、選大小 → 送出。AI 不看，照片給獸醫。
 class PhotoPage extends StatefulWidget {
-  const PhotoPage({super.key, required this.api, required this.user, required this.dog, required this.take});
+  const PhotoPage({super.key, required this.api, required this.user, required this.dog, required this.of, required this.take});
   final PawApi api;
   final PawUser user;
   final Animal dog;
+  final PhotoOf of;
   final TakePhoto take;
 
   @override
@@ -43,6 +55,8 @@ class _PhotoPageState extends State<PhotoPage> {
   List<({String id, String label})> _samples = const [];
   Uint8List? _photo;
   Loose? _loose;
+  WoundPart? _part;
+  WoundSize? _size;
   bool _busy = false;
   String? _message;
   int? _reportId;
@@ -50,6 +64,9 @@ class _PhotoPageState extends State<PhotoPage> {
 
   // 送出失敗後重送要用同一個編號，才不會變成兩筆
   String? _clientId;
+
+  bool get _wound => widget.of == PhotoOf.wound;
+  bool get _answered => _wound ? _part != null && _size != null : _loose != null;
 
   @override
   void initState() {
@@ -60,7 +77,7 @@ class _PhotoPageState extends State<PhotoPage> {
 
   Future<void> _findSamples() async {
     try {
-      final got = await widget.api.stoolSamples();
+      final got = await (_wound ? widget.api.woundSamples() : widget.api.stoolSamples());
       if (mounted) setState(() => _samples = got);
     } on ApiException {
       // 沒有示範照片，還是可以拍
@@ -90,39 +107,56 @@ class _PhotoPageState extends State<PhotoPage> {
       if (got != null) {
         _photo = got;
         _loose = null;
+        _part = null;
+        _size = null;
         _clientId = null;
       }
     });
   }
 
-  void _pick(Loose l) => setState(() {
-    if (_loose != l) _clientId = null;
-    _loose = l;
+  /// 改了答案就是另一筆，不能沿用同一個編號。
+  void _pick({Loose? loose, WoundPart? part, WoundSize? size}) => setState(() {
+    final before = (_loose, _part, _size);
+    _loose = loose ?? _loose;
+    _part = part ?? _part;
+    _size = size ?? _size;
+    if (before != (_loose, _part, _size)) _clientId = null;
   });
 
   Future<void> _send() async {
-    final photo = _photo!, loose = _loose!;
+    final photo = _photo!;
     final clientId = _clientId ??= newClientId();
+    final r = _wound ? _saveAs(clientId, wound: (part: _part!, size: _size!)) : _saveAs(clientId, loose: _loose!);
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      final id = await widget.api.sendStoolPhoto(widget.user.id, clientId: clientId, animalId: widget.dog.id, loose: loose, photo: photo);
+      final id = r.wound == null
+          ? await widget.api.sendStoolPhoto(r.userId, clientId: clientId, animalId: widget.dog.id, loose: r.loose!, photo: photo)
+          : await widget.api.sendWoundPhoto(r.userId, clientId: clientId, animalId: widget.dog.id, wound: r.wound!, photo: photo);
       if (mounted) setState(() => _reportId = id);
     } on ApiException catch (e) {
       // 伺服器說不行，要重拍才會過；其他情況先存起來自動補送
       if (e.status != null && e.status! < 500) {
         if (mounted) setState(() => _message = '還沒送出。${e.message}');
       } else {
-        await _keep(clientId, loose, photo);
+        await _keep(r, photo);
       }
     }
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _keep(String clientId, Loose loose, Uint8List photo) async {
-    final r = SavedReport(clientId: clientId, userId: widget.user.id, text: loose.reportText, dogId: widget.dog.id, loose: loose);
+  SavedReport _saveAs(String clientId, {Loose? loose, Wound? wound}) => SavedReport(
+    clientId: clientId,
+    userId: widget.user.id,
+    text: wound == null ? loose!.reportText : woundText(wound),
+    dogId: widget.dog.id,
+    loose: loose,
+    wound: wound,
+  );
+
+  Future<void> _keep(SavedReport r, Uint8List photo) async {
     try {
       await _outbox.add(r, file: photo);
       if (mounted) setState(() => _saved = r);
@@ -132,7 +166,7 @@ class _PhotoPageState extends State<PhotoPage> {
   }
 
   void _again() => setState(() {
-    _photo = _loose = _reportId = _saved = _clientId = _message = null;
+    _photo = _loose = _part = _size = _reportId = _saved = _clientId = _message = null;
   });
 
   @override
@@ -145,7 +179,7 @@ class _PhotoPageState extends State<PhotoPage> {
             ? '先存在手機裡'
             : id != null
             ? '已送出'
-            : '拍便便',
+            : widget.of.title,
         close: _saved == null && id == null ? '取消' : '關閉',
       ),
       body: SafeArea(
@@ -201,8 +235,22 @@ class _PhotoPageState extends State<PhotoPage> {
     children: [
       _who(),
       _problem(),
-      const CareLine(CupertinoIcons.viewfinder, '靠近一點，讓便便在正中間'),
-      const CareLine(CupertinoIcons.sun_max, '亮一點、拿穩再拍'),
+      if (_wound) ...[
+        const NoticeBar(
+          icon: CupertinoIcons.staroflife_fill,
+          color: PawColors.dangerTint,
+          textColor: PawColors.danger,
+          text: '一直流血、站不起來：不用拍，直接按右上角急件',
+        ),
+        const SizedBox(height: 6),
+        const CareLine(CupertinoIcons.viewfinder, '靠近一點，拍到整個傷口'),
+        const CareLine(CupertinoIcons.hand_raised, '不要碰傷口。牠會躲就改用說的'),
+        const CareLine(CupertinoIcons.eye_slash, '只拍狗，不要拍到人的臉'),
+      ] else ...[
+        const CareLine(CupertinoIcons.viewfinder, '靠近一點，讓便便在正中間'),
+        const CareLine(CupertinoIcons.sun_max, '亮一點、拿穩再拍'),
+        const CareLine(CupertinoIcons.eye_slash, '只拍便便，不要拍到人的臉'),
+      ],
       const SizedBox(height: 24),
       FilledButton.icon(
         onPressed: _busy ? null : () => _get(() => widget.take(camera: true)),
@@ -216,7 +264,7 @@ class _PhotoPageState extends State<PhotoPage> {
       ),
       if (_samples.isNotEmpty) ...[
         const SizedBox(height: 28),
-        const Text('示範模式：沒有實物時，用這幾張代替', style: TextStyle(fontSize: 15, color: PawColors.muted)),
+        Text(_wound ? '示範模式：用程式畫的圖代替' : '示範模式：沒有實物時，用這幾張代替', style: TextStyle(fontSize: 15, color: PawColors.muted)),
         const SizedBox(height: 10),
         Wrap(
           spacing: 10,
@@ -228,7 +276,7 @@ class _PhotoPageState extends State<PhotoPage> {
                 borderRadius: BorderRadius.circular(16),
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                onPressed: _busy ? null : () => _get(() => widget.api.stoolSample(s.id)),
+                onPressed: _busy ? null : () => _get(() => _wound ? widget.api.woundSample(s.id) : widget.api.stoolSample(s.id)),
                 child: Text(s.label, style: const TextStyle(fontSize: 17, color: PawColors.primary)),
               ),
           ],
@@ -248,7 +296,7 @@ class _PhotoPageState extends State<PhotoPage> {
               borderRadius: pawRadius,
               child: Image.memory(
                 photo,
-                height: 220,
+                height: _wound ? 170 : 220,
                 width: double.infinity,
                 fit: BoxFit.cover,
                 semanticLabel: '剛才的照片',
@@ -263,15 +311,23 @@ class _PhotoPageState extends State<PhotoPage> {
               ),
             ),
             _problem(),
-            const Text('是不是稀的？', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            const Text('看你現場看到的。AI 只看照片，會判錯', style: TextStyle(fontSize: 16, color: PawColors.muted)),
-            const SizedBox(height: 12),
-            for (final (l, label) in const [(Loose.yes, '是稀的'), (Loose.no, '不是'), (Loose.unsure, '看不出來')])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _Choice(label, on: _loose == l, onTap: _busy ? null : () => _pick(l)),
-              ),
+            if (_wound)
+              ..._askWound()
+            else ...[
+              const Text('是不是稀的？', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              const Text('看你現場看到的。AI 只看照片，會判錯', style: TextStyle(fontSize: 16, color: PawColors.muted)),
+              const SizedBox(height: 12),
+              for (final (l, label) in const [(Loose.yes, '是稀的'), (Loose.no, '不是'), (Loose.unsure, '看不出來')])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _Choice(
+                    label,
+                    on: _loose == l,
+                    onTap: _busy ? null : () => _pick(loose: l),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -280,7 +336,7 @@ class _PhotoPageState extends State<PhotoPage> {
         child: SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: _loose == null || _busy ? null : _send,
+            onPressed: !_answered || _busy ? null : _send,
             child: _busy
                 ? const SizedBox.square(dimension: 24, child: CupertinoActivityIndicator(color: Colors.white))
                 : const Text('送出', style: TextStyle(fontSize: 20)),
@@ -289,6 +345,33 @@ class _PhotoPageState extends State<PhotoPage> {
       ),
     ],
   );
+
+  List<Widget> _askWound() => [
+    const Text('傷在哪裡？', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 4),
+    const Text('點狗的身體，或按下面的名稱', style: TextStyle(fontSize: 16, color: PawColors.muted)),
+    const SizedBox(height: 12),
+    Center(
+      child: BodyPicker(
+        value: _part,
+        onPick: _busy ? null : (p) => _pick(part: p),
+      ),
+    ),
+    const SizedBox(height: 28),
+    const Text('傷口多大？', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 4),
+    const Text('介於中間，選大的那個', style: TextStyle(fontSize: 16, color: PawColors.muted)),
+    const SizedBox(height: 12),
+    for (final s in WoundSize.values)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: _Choice(
+          s.label,
+          on: _size == s,
+          onTap: _busy ? null : () => _pick(size: s),
+        ),
+      ),
+  ];
 }
 
 class _Choice extends StatelessWidget {

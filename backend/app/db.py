@@ -5,7 +5,8 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+MAX_REQUESTS = 25  # 同時處理的請求。要比下面的連線總數（40）少，留一些給背景工作，見 limit.py
+engine = create_engine(settings.database_url, pool_pre_ping=True, pool_size=10, max_overflow=30)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

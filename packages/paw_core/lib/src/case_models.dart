@@ -1,5 +1,6 @@
 import 'emergency_models.dart';
 import 'schedule_models.dart';
+import 'wound_models.dart';
 
 /// 由急到緩。
 enum CaseLevel {
@@ -51,7 +52,9 @@ class CareCase {
       lineByAi = j['line_by_ai'] as bool,
       reason = j['reason'] as String,
       summaryState = SummaryState.values.byName(j['summary_state'] as String),
-      seeWithin = j['see_within_min'] as int,
+      seeWithin = j['see_within_min'] as int?,
+      nextVisit = j['next_visit'] as String?,
+      woundPhotos = j['wound_photos'] as int? ?? 0,
       seeBy = (j['see_by'] as String?)?.substring(11, 16),
       overdue = j['overdue'] as bool? ?? false,
       alertedAt = j['alerted_at'] as String?,
@@ -79,8 +82,14 @@ class CareCase {
   final String reason;
   final SummaryState summaryState;
 
-  /// 分級表寫的時間；0 是馬上。
-  final int seeWithin;
+  /// 分級表寫的時間；0 是馬上，null 是排進下次看診。
+  final int? seeWithin;
+
+  /// 綠級不倒數，寫「排進星期一看診（1/11）」。
+  final String? nextVisit;
+
+  /// 有幾張傷口照片。
+  final int woundPhotos;
 
   /// 最晚幾點要看，「09:15」。
   final String? seeBy;
@@ -97,6 +106,8 @@ class CareCase {
 
   String get urgency => overdue
       ? '已超時，${seeWithin == 0 ? '應該馬上看' : '應在 $seeWithin 分鐘內看'}'
+      : seeWithin == null
+      ? [level.plain, if (status == CaseStatus.waiting) ?nextVisit].join('・')
       : '${level.plain}・${seeWithin == 0
             ? '馬上看'
             : seeBy == null || status != CaseStatus.waiting
@@ -161,6 +172,7 @@ class CaseDetail extends CareCase {
       askFirst = (j['ask_first'] as List? ?? const []).cast<String>(),
       cagemates = [for (final m in j['cagemates'] as List) Cagemate.fromJson(m as Json)],
       otherCaseIds = (j['other_case_ids'] as List).cast<int>(),
+      wounds = [for (final w in j['wounds'] as List? ?? const []) WoundPhoto.fromJson(w as Json)],
       super.fromJson();
 
   final List<CaseEntry> entries;
@@ -175,6 +187,9 @@ class CaseDetail extends CareCase {
 
   /// 同一隻狗其他還沒放行的案件。
   final List<int> otherCaseIds;
+
+  /// 傷口照片，新的在前。
+  final List<WoundPhoto> wounds;
 }
 
 class TriageTable {
@@ -182,7 +197,7 @@ class TriageTable {
     : approved = j['approved_by_vet'] as bool,
       levels = [
         for (final l in j['levels'] as List)
-          (level: CaseLevel.values.byName((l as Json)['level'] as String), minutes: l['see_within_min'] as int),
+          (level: CaseLevel.values.byName((l as Json)['level'] as String), minutes: l['see_within_min'] as int?),
       ],
       symptoms = [
         for (final s in j['symptoms'] as List)
@@ -194,6 +209,6 @@ class TriageTable {
       ];
 
   final bool approved;
-  final List<({CaseLevel level, int minutes})> levels;
+  final List<({CaseLevel level, int? minutes})> levels;
   final List<({String label, CaseLevel level, bool infectious})> symptoms;
 }

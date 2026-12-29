@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'dog_avatar.dart';
@@ -7,7 +8,8 @@ import 'theme.dart';
 
 /// 圓形底襯加外圈，放一隻或兩隻狗。
 class DogHero extends StatelessWidget {
-  const DogHero({super.key, required this.ids, this.size = 220});
+  const DogHero({super.key, required this.ids, this.size = 220, this.ring = true});
+  final bool ring;
   final List<int> ids;
   final double size;
 
@@ -23,7 +25,7 @@ class DogHero extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: PawColors.sky, width: 3),
+              border: ring ? Border.all(color: PawColors.sky, width: 3) : null,
             ),
             child: SizedBox.square(dimension: size),
           ),
@@ -82,7 +84,7 @@ class PawChip extends StatelessWidget {
     : label = '暫停出門',
       color = PawColors.dangerTint,
       textColor = PawColors.danger,
-      icon = Icons.pause_circle_filled;
+      icon = CupertinoIcons.pause_circle_fill;
 
   final String label;
   final Color color;

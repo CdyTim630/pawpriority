@@ -46,16 +46,16 @@ void main() {
     expect(find.text('3 張'), findsOneWidget);
     expect(find.byType(VetDisclaimer), findsOneWidget);
     expect(find.text('說法不同，請看照片'), findsOneWidget); // 志工說稀的，AI 判 2.5
-    await tap(t, find.widgetWithText(ChoiceChip, '全部').first);
+    await tap(t, find.text('全部').first);
     expect(find.text('4 張'), findsOneWidget);
-    await tap(t, find.widgetWithText(ChoiceChip, '稀的'));
+    await tap(t, find.text('稀的'));
     expect(find.text('豆豆・公'), findsOneWidget);
     expect(find.text('1 張'), findsOneWidget);
-    await tap(t, find.widgetWithText(ChoiceChip, '沒有分數'));
+    await tap(t, find.text('沒有分數'));
     expect(find.text('太模糊，AI 沒判分'), findsOneWidget);
-    await tap(t, find.widgetWithText(ChoiceChip, '母'));
+    await tap(t, find.text('母'));
     expect(find.textContaining('沒有符合的照片'), findsOneWidget);
-    await tap(t, find.widgetWithText(ChoiceChip, '要看一眼'));
+    await tap(t, find.text('要看一眼'));
     expect(find.text('小黑・母'), findsOneWidget);
     await t.enterText(find.byType(TextField), '小白');
     await t.pumpAndSettle();
@@ -103,5 +103,34 @@ void main() {
     );
     await tap(t, find.byType(StoolCard).first);
     expect(find.text('你判幾分？'), findsOneWidget);
+  });
+
+  testWidgets('案件：看得到傷口照片、部位、大小，可以放大；綠級寫排進星期一', (t) async {
+    final server = FakeServer()
+      ..cases = [
+        {
+          ...fakeCase(9, '阿財'),
+          'wound_photos': 2,
+          'wounds': [
+            {'id': 2, 'at': '2027-01-09T09:20:00+08:00', 'user_name': '阿傑', 'part': '後腳', 'size': '比硬幣小', 'clear': false},
+            {'id': 1, 'at': '2027-01-08T09:20:00+08:00', 'user_name': '小安', 'part': '後腳', 'size': '比硬幣小', 'clear': true},
+          ],
+        },
+      ];
+    await open(t, server);
+    expect(find.text('可以等・排進星期一看診（1/11）'), findsOneWidget);
+    expect(find.text('傷口照片 2'), findsOneWidget);
+    expect(find.textContaining('超時'), findsNothing);
+    await tap(t, find.text('阿財'));
+    expect(find.text('後腳・比硬幣小'), findsNWidgets(2));
+    expect(find.text('有點模糊'), findsOneWidget);
+    await tap(t, find.text('後腳・比硬幣小').first);
+    expect(find.text('關閉'), findsOneWidget);
+  });
+
+  testWidgets('分級表：綠級寫排進下次看診', (t) async {
+    await open(t, FakeServer());
+    await tap(t, find.text('分級表'));
+    expect(find.text('排進下次看診'), findsOneWidget);
   });
 }

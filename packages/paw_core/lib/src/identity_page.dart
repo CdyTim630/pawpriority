@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -15,7 +16,11 @@ class IdentityPage extends StatefulWidget {
     required this.homeBuilder,
     this.onUser,
     this.bottomSpace = 24,
+    this.plain = false,
   });
+
+  /// 網頁用：不放彩色圓點，分區加小標題。
+  final bool plain;
   final PawApi api;
   final Set<Role> roles;
   final String subtitle;
@@ -75,10 +80,10 @@ class _IdentityPageState extends State<IdentityPage> {
     backgroundColor: Colors.white,
     body: Stack(
       children: [
-        const Positioned(top: -50, right: -40, child: _Dot(150, PawColors.lemon)),
-        const Positioned(top: 90, left: 28, child: _Dot(30, PawColors.sky)),
-        const Positioned(top: 250, left: -22, child: _Dot(48, PawColors.lilac)),
-        const Positioned(top: 210, right: 30, child: _Dot(18, PawColors.bright)),
+        if (!widget.plain) const Positioned(top: -50, right: -40, child: _Dot(150, PawColors.lemon)),
+        if (!widget.plain) const Positioned(top: 90, left: 28, child: _Dot(30, PawColors.sky)),
+        if (!widget.plain) const Positioned(top: 250, left: -22, child: _Dot(48, PawColors.lilac)),
+        if (!widget.plain) const Positioned(top: 210, right: 30, child: _Dot(18, PawColors.bright)),
         SafeArea(
           child: Loader(
             key: ValueKey(_version),
@@ -90,7 +95,7 @@ class _IdentityPageState extends State<IdentityPage> {
                   shrinkWrap: true,
                   padding: EdgeInsets.fromLTRB(24, 24, 24, widget.bottomSpace),
                   children: [
-                    const Center(child: DogHero(ids: [2, 1], size: 170)),
+                    Center(child: DogHero(ids: const [2, 1], size: 150, ring: !widget.plain)),
                     const SizedBox(height: 24),
                     const Text.rich(
                       TextSpan(
@@ -114,6 +119,7 @@ class _IdentityPageState extends State<IdentityPage> {
                     ),
                     const SizedBox(height: 20),
                     if (data.$2.isNotEmpty) ...[
+                      if (widget.plain) const _Caption('收容所'),
                       Row(
                         spacing: 10,
                         children: [
@@ -135,6 +141,7 @@ class _IdentityPageState extends State<IdentityPage> {
                       ),
                       const SizedBox(height: 16),
                     ],
+                    if (widget.plain) const _Caption('身分'),
                     for (final u in data.$1.where((u) => widget.roles.contains(u.role)))
                       _UserTile(user: u, onTap: _switching != null ? null : () => _enter(context, u)),
                   ],
@@ -152,6 +159,17 @@ class _IdentityPageState extends State<IdentityPage> {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => widget.homeBuilder(u)));
     widget.onUser?.call(null);
   }
+}
+
+class _Caption extends StatelessWidget {
+  const _Caption(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 6),
+    child: Text(text, style: const TextStyle(fontSize: 14, color: PawColors.muted)),
+  );
 }
 
 /// 小型或中型收容所，二選一。
@@ -187,7 +205,7 @@ class _ShelterTile extends StatelessWidget {
                   if (busy)
                     const SizedBox.square(dimension: 18, child: CircularProgressIndicator.adaptive(strokeWidth: 2))
                   else if (shelter.current)
-                    const Icon(Icons.check_circle_rounded, size: 20, color: PawColors.primary),
+                    const Icon(CupertinoIcons.checkmark_circle_fill, size: 20, color: PawColors.primary),
                 ],
               ),
               const SizedBox(height: 2),
@@ -235,7 +253,7 @@ class _UserTile extends StatelessWidget {
                 ),
                 PawChip(user.senior ? '資深志工' : user.role.label),
                 const SizedBox(width: 6),
-                const Icon(Icons.chevron_right_rounded, color: PawColors.muted),
+                const Icon(CupertinoIcons.chevron_forward, color: PawColors.muted),
               ],
             ),
           ),

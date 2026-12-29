@@ -1,5 +1,31 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
+
+/// 網頁的卡片：圓角比手機小，加一圈細邊框。
+const webRadius = BorderRadius.all(Radius.circular(14));
+const hairline = Color(0xFFE1E7EF);
+final cardDecoration = BoxDecoration(
+  color: Colors.white,
+  borderRadius: webRadius,
+  border: Border.all(color: hairline),
+);
+
+/// 標題旁的小標籤：這份內容還是草案。
+class DraftTag extends StatelessWidget {
+  const DraftTag(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => PawChip(text, color: PawColors.lemon, textColor: PawColors.ink, icon: CupertinoIcons.square_pencil);
+}
+
+/// 內容不多的頁面限寬置中，不要拉滿整個螢幕。
+EdgeInsets pagePadding(double width, {double max = 920}) {
+  final base = width >= 720 ? 28.0 : 16.0;
+  final side = width > max + base * 2 ? (width - max) / 2 : base;
+  return EdgeInsets.symmetric(horizontal: side, vertical: base);
+}
 
 /// 白色卡片，上面一行標題和說明。
 class Section extends StatelessWidget {
@@ -12,7 +38,7 @@ class Section extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(20),
-    decoration: const BoxDecoration(color: Colors.white, borderRadius: pawRadius),
+    decoration: cardDecoration,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -95,7 +121,7 @@ class _ShowMoreState extends State<ShowMore> {
           TextButton.icon(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => setState(() => _all = !_all),
-            icon: Icon(_all ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+            icon: Icon(_all ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down),
             label: Text(_all ? '收起來' : '看全部 ${widget.total} ${widget.unit}', style: const TextStyle(fontSize: 16)),
           ),
       ],
@@ -115,10 +141,7 @@ class DogSearch extends StatelessWidget {
     style: const TextStyle(fontSize: 16),
     decoration: InputDecoration(
       hintText: hint,
-      prefixIcon: const Icon(Icons.search_rounded),
-      filled: true,
-      fillColor: PawColors.canvas,
-      border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide.none),
+      prefixIcon: const Icon(CupertinoIcons.search),
     ),
   );
 }
@@ -177,4 +200,40 @@ class _PickDogState extends State<_PickDog> {
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消'))],
     );
   }
+}
+
+/// iPad 樣式的分段切換：灰底，選到的是白色滑塊。
+class Segmented<T extends Object> extends StatelessWidget {
+  const Segmented({super.key, required this.value, required this.options, required this.onChanged});
+  final T value;
+  final Map<T, (IconData?, String)> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => CupertinoSlidingSegmentedControl<T>(
+    groupValue: value,
+    backgroundColor: const Color(0x1F767680),
+    padding: const EdgeInsets.all(3),
+    onValueChanged: (v) => onChanged(v as T),
+    children: {
+      for (final MapEntry(key: k, value: (icon, label)) in options.entries)
+        k: Container(
+          constraints: const BoxConstraints(minHeight: 42),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 6,
+            children: [
+              if (icon != null) Icon(icon, size: 18, color: k == value ? PawColors.primary : PawColors.muted),
+              Text(
+                label,
+                softWrap: false,
+                style: TextStyle(fontSize: 16, fontWeight: k == value ? FontWeight.w700 : FontWeight.w500, color: PawColors.ink),
+              ),
+            ],
+          ),
+        ),
+    },
+  );
 }

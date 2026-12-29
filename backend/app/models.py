@@ -141,6 +141,20 @@ class StoolPhoto(Base):
     treated: Mapped[bool]  # 已經因為這張照片當成拉稀處理
 
 
+class WoundPhoto(Base):
+    """志工拍的傷口，AI 不看。部位和大小的代號在 mock/wound_form.json；是哪個案件看 report_id。"""
+    __tablename__ = "wound_photos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id"), unique=True)
+    animal_id: Mapped[int] = mapped_column(ForeignKey("animals.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    jpeg: Mapped[bytes]  # 已縮小、已去掉拍攝地點
+    part: Mapped[str]
+    size: Mapped[str]
+    clear: Mapped[bool]  # 夠不夠清楚
+
+
 class RuleSource(Base):
     """這條規則是誰說的。同一條規則可以有很多次回報。"""
     __tablename__ = "rule_sources"
@@ -232,6 +246,40 @@ class CorridorClear(Base):
     round_id: Mapped[int] = mapped_column(ForeignKey("rounds.id"), primary_key=True)
     cleared_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     cleared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Walk(Base):
+    """放風單上的一格：帶出門了沒、回籠了沒。沒有這一筆就是還沒出門。"""
+    __tablename__ = "walks"
+    round_id: Mapped[int] = mapped_column(ForeignKey("rounds.id"), primary_key=True)
+    animal_id: Mapped[int] = mapped_column(ForeignKey("animals.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    out_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_walk_before: Mapped[date | None]  # 按錯時，把上次出門的日期改回來
+
+
+class WalkRecord(Base):
+    """一隻狗走完一次的放風單。AI 填的先放 draft，志工按「沒問題」才成為 cells。格子的格式見 walk_form.py。"""
+    __tablename__ = "walk_records"
+    __table_args__ = (
+        UniqueConstraint("round_id", "animal_id"),
+        one_of("ai_state", "none", "filling", "filled", "failed"),
+        CheckConstraint("(confirmed_at IS NULL) = (cells IS NULL)", name="ck_confirmed"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    round_id: Mapped[int | None] = mapped_column(ForeignKey("rounds.id"))  # null 是匯入的舊紀錄
+    animal_id: Mapped[int] = mapped_column(ForeignKey("animals.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))  # 帶的人，也是簽名的人
+    date: Mapped[date]
+    out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 送出時照出門、回籠的勾填
+    back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    report_ids: Mapped[list[int]] = mapped_column(JSONB, default=list)  # 根據哪幾次回報填的
+    ai_state: Mapped[str]
+    draft: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    cells: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    note: Mapped[str]
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DemoShelter(Base):

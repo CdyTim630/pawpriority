@@ -7,17 +7,20 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import cases, emergencies, profiles, questions, reports, rules, schedules, seed, stool, tasks
+from . import cases, emergencies, profiles, questions, reports, rules, schedules, seed, stool, tasks, walk_records, wound
 from .config import settings
 from .db import Base, SessionLocal, engine
 from .deps import CurrentUser, Db, demo_only
+from .limit import LimitRequests
 from .models import Animal, User
 from .outputs import AnimalOut
 from .scheduling import paused_ids
+from .writes import serialize
 
 
 def reset_demo(db: Session, size: seed.Size = "small") -> dict[str, int]:
     """還原 mock data，並發布第一版班表，讓示範一開始就有任務可看。"""
+    serialize(db)  # 等正在寫的做完
     counts = seed.reset(db, size)
     lead = db.scalar(select(User).where(User.role == "lead").order_by(User.id).limit(1))
     schedules.publish(db, lead, schedules.create_draft(db, lead).id)
@@ -37,6 +40,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="PawPriority", lifespan=lifespan)
+app.add_middleware(LimitRequests)
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
@@ -124,7 +128,8 @@ def demo_shelters(db: Db) -> list[DemoShelterOut]:
 @api.get("/demo/utterances", dependencies=[Depends(demo_only)])
 def demo_utterances() -> list[str]:
     """沒有金鑰時，App 用這些句子代替錄音。"""
-    return [u["text"] for u in seed.load("utterances")["utterances"]]
+    said = [*seed.load("walk_utterances")["utterances"], *seed.load("utterances")["utterances"]]
+    return list(dict.fromkeys(u["text"] for u in said))
 
 
 @api.get("/bootstrap")
@@ -142,6 +147,7 @@ def bootstrap(db: Db, user: CurrentUser) -> BootstrapOut:
 
 api.include_router(schedules.router)
 api.include_router(tasks.router)
+api.include_router(walk_records.router)
 api.include_router(reports.router)
 api.include_router(questions.router)
 api.include_router(emergencies.router)
@@ -149,4 +155,5 @@ api.include_router(cases.router)
 api.include_router(rules.router)
 api.include_router(profiles.router)
 api.include_router(stool.router)
+api.include_router(wound.router)
 app.include_router(api)

@@ -8,9 +8,11 @@ import 'case_models.dart';
 import 'emergency_models.dart';
 import 'models.dart';
 import 'profile_models.dart';
+import 'record_models.dart';
 import 'report_models.dart';
 import 'schedule_models.dart';
 import 'stool_models.dart';
+import 'wound_models.dart';
 
 /// 給使用者看的錯誤，message 直接顯示在畫面上。
 class ApiException implements Exception {
@@ -56,6 +58,35 @@ class PawApi {
 
   Future<MyAssignments> myAssignments(int userId) async =>
       MyAssignments.fromJson(await _get('/me/assignments', userId: userId) as Map<String, dynamic>);
+
+  Future<WalkSheet> walkSheet(int userId) async => WalkSheet.fromJson(await _get('/walk-sheet', userId: userId) as Map<String, dynamic>);
+
+  /// 在放風單上打勾；往回改就是按錯了。animalId 是畫面上看到的狗，班表換過就會被擋下來。
+  Future<void> setWalk(int userId, int roundId, int animalId, WalkState state) =>
+      _send('PUT', '/me/walks/$roundId', userId: userId, body: {'animal_id': animalId, 'state': state.name});
+
+  /// 我帶的這隻狗這一趟的放風單。
+  Future<WalkRecord> walkRecord(int userId, int roundId, int animalId) async =>
+      WalkRecord.fromJson(await _get('/walk-records/$roundId/$animalId', userId: userId) as Map<String, dynamic>);
+
+  /// 志工按「沒問題」。自己點的有傷病或不融洽時，回傳那筆回報的編號，用 [report] 看處理結果。
+  Future<int?> confirmRecord(int userId, int roundId, int animalId, {required Map<String, RecordCell> cells, required String note}) async {
+    final j = await _send(
+      'PUT',
+      '/walk-records/$roundId/$animalId',
+      userId: userId,
+      body: {
+        'cells': {
+          for (final e in cells.entries) e.key: {'codes': e.value.codes, 'with_id': e.value.withId},
+        },
+        'note': note,
+      },
+    );
+    return (j as Map)['report_id'] as int?;
+  }
+
+  /// 今天的放風單，可以列印的網頁。
+  Future<String> printableSheet(int userId) async => utf8.decode((await _request('GET', '/walk-sheet/print', userId: userId)).bodyBytes);
 
   Future<Board> board(int userId) async => Board.fromJson(await _get('/schedules', userId: userId) as Map<String, dynamic>);
 
@@ -233,6 +264,33 @@ class PawApi {
   );
 
   Future<Uint8List> stoolImage(int userId, int id) async => (await _request('GET', '/stool-photos/$id/image', userId: userId)).bodyBytes;
+
+  // 傷口照片，AI 不看
+  Future<int> sendWoundPhoto(
+    int userId, {
+    required String clientId,
+    required int animalId,
+    required Wound wound,
+    required Uint8List photo,
+  }) async {
+    final j = await _send(
+      'POST',
+      '/wound-photos?client_id=$clientId&animal_id=$animalId&part=${wound.part.name}&size=${wound.size.name}',
+      userId: userId,
+      bytes: (photo, 'image/jpeg'),
+      timeout: const Duration(seconds: 30),
+    );
+    return (j as Map)['id'] as int;
+  }
+
+  Future<List<({String id, String label})>> woundSamples() async => [
+    for (final s in await _get('/demo/wound-samples') as List) (id: (s as Map)['id'] as String, label: s['label'] as String),
+  ];
+
+  Future<Uint8List> woundSample(String id) async => (await _request('GET', '/demo/wound-samples/$id')).bodyBytes;
+
+  /// 只有獸醫看得到。
+  Future<Uint8List> woundImage(int userId, int id) async => (await _request('GET', '/wound-photos/$id/image', userId: userId)).bodyBytes;
 
   Future<StoolPhoto> scoreStool(int userId, int id, double score) async =>
       StoolPhoto.fromJson(await _send('PUT', '/stool-photos/$id/score', userId: userId, body: {'score': score}) as Map<String, dynamic>);

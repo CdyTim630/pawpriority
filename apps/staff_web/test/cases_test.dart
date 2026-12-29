@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paw_core/paw_core.dart';
@@ -105,7 +106,7 @@ void main() {
   testWidgets('用拖的也能調整順序', (t) async {
     await open(t, FakeServer());
     await tap(t, '調整順序');
-    final drag = await t.startGesture(t.getCenter(find.byIcon(Icons.drag_indicator_rounded).last), kind: PointerDeviceKind.mouse);
+    final drag = await t.startGesture(t.getCenter(find.byIcon(CupertinoIcons.line_horizontal_3).last), kind: PointerDeviceKind.mouse);
     for (var i = 0; i < 10; i++) {
       await drag.moveBy(const Offset(0, -20));
       await t.pump(const Duration(milliseconds: 20));

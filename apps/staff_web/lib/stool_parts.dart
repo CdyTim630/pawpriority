@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
+
+import 'section.dart';
 
 /// 志工怎麼說、AI 或獸醫給幾分。顏色一定配文字；紅色只給當成拉稀的。
 class StoolChips extends StatelessWidget {
@@ -36,10 +39,21 @@ class StoolChips extends StatelessWidget {
 
 /// 後端的照片要帶身分才讀得到，所以自己抓。
 class StoolImage extends StatefulWidget {
-  const StoolImage({super.key, required this.api, required this.user, required this.id, this.height, this.fit = BoxFit.cover});
+  const StoolImage({
+    super.key,
+    required this.api,
+    required this.user,
+    required this.id,
+    this.wound = false,
+    this.height,
+    this.fit = BoxFit.cover,
+  });
   final PawApi api;
   final PawUser user;
   final int id;
+
+  /// 傷口照片，不是便便。
+  final bool wound;
   final double? height;
   final BoxFit fit;
 
@@ -50,7 +64,7 @@ class StoolImage extends StatefulWidget {
 class _StoolImageState extends State<StoolImage> {
   late Future<Uint8List> _bytes = _load();
 
-  Future<Uint8List> _load() => widget.api.stoolImage(widget.user.id, widget.id);
+  Future<Uint8List> _load() => (widget.wound ? widget.api.woundImage : widget.api.stoolImage)(widget.user.id, widget.id);
 
   @override
   void didUpdateWidget(StoolImage old) {
@@ -66,7 +80,12 @@ class _StoolImageState extends State<StoolImage> {
     child: FutureBuilder(
       future: _bytes,
       builder: (_, got) => switch (got) {
-        AsyncSnapshot(:final data?) => Image.memory(data, fit: widget.fit, gaplessPlayback: true, semanticLabel: '便便照片'),
+        AsyncSnapshot(:final data?) => Image.memory(
+          data,
+          fit: widget.fit,
+          gaplessPlayback: true,
+          semanticLabel: widget.wound ? '傷口照片' : '便便照片',
+        ),
         AsyncSnapshot(hasError: true) => Center(
           child: TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -93,7 +112,7 @@ class StoolCard extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: Colors.white,
     shape: const RoundedRectangleBorder(
-      borderRadius: pawRadius,
+      borderRadius: webRadius,
       side: BorderSide(color: Color(0xFFDDE6EF)),
     ),
     clipBehavior: Clip.antiAlias,
@@ -211,12 +230,12 @@ class _StoolDialogState extends State<_StoolDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: pawRadius,
+              borderRadius: webRadius,
               child: StoolImage(api: widget.api, user: widget.user, id: _p.id, height: 300, fit: BoxFit.contain),
             ),
             const SizedBox(height: 14),
             StoolChips(_p),
-            if (_message != null) ...[const SizedBox(height: 14), NoticeBar(icon: Icons.info_outline_rounded, text: _message!)],
+            if (_message != null) ...[const SizedBox(height: 14), NoticeBar(icon: CupertinoIcons.info_circle, text: _message!)],
             const SizedBox(height: 18),
             const Text('你判幾分？', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),

@@ -7,6 +7,7 @@ environment:
   sdk: ^3.13.4
 
 dependencies:
+  cupertino_icons: ^2.0.0
   flutter:
     sdk: flutter
   paw_core:
@@ -19,3 +20,16 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # 英文和數字用 Inter（SIL OFL，授權在 fonts/LICENSE.txt），不用 Flutter 預設的 Roboto。中文照系統備援。
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/Inter-Regular.ttf
+        - asset: fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: fonts/Inter-ExtraBold.ttf
+          weight: 800

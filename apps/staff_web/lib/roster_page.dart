@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
 import 'profile_page.dart';
+import 'section.dart';
 
 /// 動物名冊。管理端和獸醫端共用。
 class RosterPage extends StatelessWidget {
@@ -54,26 +56,23 @@ class _RosterState extends State<_Roster> {
               const SizedBox(height: 4),
               Text('${data.shelterName}・等最久的在前面，點一隻看身分卡', style: const TextStyle(fontSize: 16, color: PawColors.muted)),
               const SizedBox(height: 20),
-              Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [
-                  _Stat('在所', '${dogs.length} 隻', PawColors.blue),
-                  if (longest != null) _Stat('等最久，可出門', '${longest.name} ${longest.waitDays} 天', PawColors.lemon),
-                  _Stat('暫停出門', '${data.pausedCount} 隻', PawColors.dangerTint),
-                ],
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                onChanged: (q) => setState(() => _query = q),
-                style: const TextStyle(fontSize: 17),
-                decoration: const InputDecoration(
-                  hintText: '找狗：名字、籠位或編號，例如 0622',
-                  prefixIcon: Icon(Icons.search_rounded),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)), borderSide: BorderSide.none),
+              Container(
+                decoration: cardDecoration,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                child: Wrap(
+                  spacing: 48,
+                  runSpacing: 12,
+                  children: [
+                    _Stat('在所', '${dogs.length} 隻', PawColors.ink),
+                    if (longest != null) _Stat('等最久，可出門', '${longest.name} ${longest.waitDays} 天', PawColors.ink),
+                    _Stat('暫停出門', '${data.pausedCount} 隻', PawColors.danger),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: DogSearch(hint: '找狗：名字、籠位或編號', onChanged: (q) => setState(() => _query = q)),
               ),
               if (shown.isEmpty)
                 const Padding(
@@ -112,16 +111,14 @@ class _Stat extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 170),
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 14, color: PawColors.ink)),
-        Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-      ],
-    ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(fontSize: 13, color: PawColors.muted)),
+      Text(
+        value,
+        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: color),
+      ),
+    ],
   );
 }

@@ -5,7 +5,7 @@ from google import genai
 from google.genai import types
 
 from ..config import settings
-from . import TIMEOUT_S, facts, prompts, stool, summary, wording
+from . import TIMEOUT_S, facts, prompts, sheet, stool, summary, wording
 
 class GeminiProvider:
     def __init__(self) -> None:
@@ -35,6 +35,9 @@ class GeminiProvider:
 
     def parse(self, text: str, names: dict[int, str], hint: int | None) -> str:
         return self._json(prompts.parsing(text, names, hint), facts.schema())
+
+    def fill_sheet(self, text: str, names: dict[int, str], animal_id: int) -> str:
+        return self._json(sheet.prompt(text, names, animal_id), sheet.schema())
 
     def summarize(self, lines: list[str], name: str) -> str:
         return self._json(prompts.summarizing(lines, name), summary.schema())

@@ -1,0 +1,25 @@
+{
+  "_note": "放風單的欄位，參考台灣動物之家常見的紙本放風單，待收容所確認。換收容所時改這個檔，App、AI 和列印都照它。usual 是平常的樣子。symptom 是 triage.json 的 code：選了就走現有的傷病流程，級別查那張表；表裡沒有的（精神不振、皮膚異常、血尿）用 unclear，團隊暫定，未經獸醫核定。",
+  "approved_by_vet": false,
+  "fields": [
+    {"code": "area", "label": "放風區域", "section": "放風紀錄", "options": [
+      {"code": "lawn", "label": "草地"}, {"code": "yard", "label": "活動場"}, {"code": "path", "label": "園區步道"}]},
+    {"code": "willing", "label": "走動意願", "section": "放風紀錄", "options": [
+      {"code": "eager", "label": "主動走", "usual": true}, {"code": "coax", "label": "要鼓勵"}, {"code": "refuse", "label": "不肯走"}]},
+    {"code": "leash", "label": "牽繩適應", "section": "放風紀錄", "options": [
+      {"code": "steady", "label": "適應", "usual": true}, {"code": "pull", "label": "會拉繩"}, {"code": "lunge", "label": "暴衝"}, {"code": "uneasy", "label": "不習慣"}]},
+    {"code": "dogs", "label": "和其他狗", "section": "放風紀錄", "options": [
+      {"code": "fine", "label": "融洽", "usual": true}, {"code": "conflict", "label": "不融洽", "with_dog": true}]},
+    {"code": "treat", "label": "零食肉乾", "section": "生理與健康", "options": [
+      {"code": "eaten", "label": "有吃", "usual": true}, {"code": "little", "label": "吃一點"}, {"code": "refused", "label": "不吃"}]},
+    {"code": "stool", "label": "大便", "section": "生理與健康", "options": [
+      {"code": "normal", "label": "正常", "usual": true}, {"code": "soft", "label": "軟便"}, {"code": "loose", "label": "拉稀", "symptom": "diarrhea"},
+      {"code": "bloody", "label": "血便", "symptom": "bloody_stool"}, {"code": "black", "label": "黑便", "symptom": "black_stool"}, {"code": "none", "label": "沒有大"}]},
+    {"code": "urine", "label": "小便", "section": "生理與健康", "options": [
+      {"code": "normal", "label": "正常", "usual": true}, {"code": "bloody", "label": "血尿", "symptom": "unclear"}, {"code": "none", "label": "沒有尿"}]},
+    {"code": "looks", "label": "外觀異常", "section": "生理與健康", "multi": true, "options": [
+      {"code": "ok", "label": "沒有異常", "usual": true}, {"code": "dull", "label": "精神不振", "symptom": "unclear"}, {"code": "skin", "label": "皮膚異常", "symptom": "unclear"},
+      {"code": "small_wound", "label": "小傷口、擦傷", "symptom": "small_wound"}, {"code": "large_wound", "label": "大傷口", "symptom": "large_wound"},
+      {"code": "vomit_once", "label": "吐了一次", "symptom": "occasional_vomiting"}, {"code": "vomit_many", "label": "一直吐", "symptom": "repeated_vomiting"}]}
+  ]
+}

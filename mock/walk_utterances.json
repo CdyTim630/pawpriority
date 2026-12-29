@@ -1,0 +1,38 @@
+{
+  "_note": "放風後說的一句話，和放風單應該填成什麼。AI_MODE=mock 時直接回傳；AI_MODE=gemini 時用 tools/eval_ai.py --sheet 評分。沒有 facts 的，答案在 utterances.json。答案由 Claude 起草，待組員複核。",
+  "utterances": [
+    {"id": 1, "animal_id": 2, "text": "布丁今天在草地走，前面不太想走要用哄的，肉乾有吃，大便正常", "facts": [
+      {"animal_id": 2, "type": "behavior", "with_id": null, "handler": null, "symptom": null, "basis": "seen", "quote": "不太想走要用哄的"}],
+     "sheet": [
+      {"field": "area", "value": "lawn", "with_id": null, "quote": "在草地走"},
+      {"field": "willing", "value": "coax", "with_id": null, "quote": "不太想走要用哄的"},
+      {"field": "treat", "value": "eaten", "with_id": null, "quote": "肉乾有吃"},
+      {"field": "stool", "value": "normal", "with_id": null, "quote": "大便正常"}]},
+    {"id": 2, "animal_id": 7, "text": "小白走到一半對大雄一直吼，大便有血，精神也不太好", "facts": [
+      {"animal_id": 7, "type": "conflict", "with_id": 5, "handler": null, "symptom": null, "basis": "seen", "quote": "對大雄一直吼"},
+      {"animal_id": 7, "type": "health", "with_id": null, "handler": null, "symptom": "bloody_stool", "basis": "seen", "quote": "大便有血"},
+      {"animal_id": 7, "type": "health", "with_id": null, "handler": null, "symptom": "unclear", "basis": "seen", "quote": "精神也不太好"}],
+     "sheet": [
+      {"field": "dogs", "value": "conflict", "with_id": 5, "quote": "對大雄一直吼"},
+      {"field": "stool", "value": "bloody", "with_id": null, "quote": "大便有血"},
+      {"field": "looks", "value": "dull", "with_id": null, "quote": "精神也不太好"}]},
+    {"id": 3, "animal_id": 1, "text": "小黑今天對別的狗很兇，沒看清楚是哪隻，肉乾也不吃", "facts": [
+      {"animal_id": 1, "type": "conflict", "with_id": null, "handler": null, "symptom": null, "basis": "seen", "quote": "對別的狗很兇"}],
+     "sheet": [
+      {"field": "dogs", "value": "conflict", "with_id": null, "quote": "對別的狗很兇"},
+      {"field": "treat", "value": "refused", "with_id": null, "quote": "肉乾也不吃"}]},
+    {"id": 4, "animal_id": 9, "text": "阿財今天有拉稀", "sheet": [
+      {"field": "stool", "value": "loose", "with_id": null, "quote": "有拉稀"}]}
+  ],
+  "eval_only": [
+    {"id": 5, "animal_id": 3, "text": "阿福今天沒有拉稀，但是一出門就暴衝", "sheet": [
+      {"field": "leash", "value": "lunge", "with_id": null, "quote": "一出門就暴衝"}]},
+    {"id": 6, "animal_id": 2, "text": "聽小美說布丁昨天有吐，今天我只帶牠去活動場", "sheet": [
+      {"field": "area", "value": "yard", "with_id": null, "quote": "去活動場"}]},
+    {"id": 7, "animal_id": 4, "text": "小米不肯走，背上紅紅一塊一直抓，也都沒有尿尿", "sheet": [
+      {"field": "willing", "value": "refuse", "with_id": null, "quote": "不肯走"},
+      {"field": "looks", "value": "skin", "with_id": null, "quote": "背上紅紅一塊一直抓"},
+      {"field": "urine", "value": "none", "with_id": null, "quote": "都沒有尿尿"}]},
+    {"id": 8, "animal_id": 7, "text": "小白今天沒什麼特別的", "sheet": []}
+  ]
+}

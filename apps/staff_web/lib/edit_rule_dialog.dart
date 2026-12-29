@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -79,7 +80,7 @@ class _EditRuleDialogState extends State<EditRuleDialog> {
       },
       child: InputDecorator(
         isEmpty: dog == null,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), suffixIcon: const Icon(Icons.search_rounded)),
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), suffixIcon: const Icon(CupertinoIcons.search)),
         child: dog == null ? null : Text('${dog.name}　${dog.shelterNo}', style: const TextStyle(fontSize: 16)),
       ),
     );

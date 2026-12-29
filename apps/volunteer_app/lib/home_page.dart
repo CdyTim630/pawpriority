@@ -7,11 +7,13 @@ import 'ios.dart';
 import 'outbox_page.dart';
 import 'photo_page.dart';
 import 'report_page.dart';
+import 'sheet_page.dart';
 import 'tasks_page.dart';
 import 'voice.dart';
+import 'week_page.dart';
 
-/// 打開說話回報或拍便便，帶上目前的狗。
-typedef OpenReport = Future<void> Function(BuildContext context, Animal dog, {bool photo});
+/// 打開說話回報、拍便便或拍傷口，帶上目前的狗。
+typedef OpenReport = Future<void> Function(BuildContext context, Animal dog, {PhotoOf? photo});
 
 class ChangeSignal extends ChangeNotifier {
   void notify() => notifyListeners();
@@ -34,7 +36,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _tab = 0;
 
-  /// 回報回來後馬上更新，任務卡片可能已經改變。
+  /// 回報回來或打勾後，每一頁馬上更新。
   final _reported = ChangeSignal();
 
   @override
@@ -46,8 +48,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _report(BuildContext context, [Animal? dog]) =>
       _open(context, ReportPage(api: widget.api, user: widget.user, voice: widget.voice, dog: dog));
 
-  Future<void> _about(BuildContext context, Animal dog, {bool photo = false}) =>
-      photo ? _open(context, PhotoPage(api: widget.api, user: widget.user, dog: dog, take: widget.takePhoto)) : _report(context, dog);
+  Future<void> _about(BuildContext context, Animal dog, {PhotoOf? photo}) => photo == null
+      ? _report(context, dog)
+      : _open(context, PhotoPage(api: widget.api, user: widget.user, dog: dog, of: photo, take: widget.takePhoto));
 
   Future<void> _open(BuildContext context, Widget page) async {
     await Navigator.of(context).push(raised(page));
@@ -68,7 +71,25 @@ class _HomePageState extends State<HomePage> {
       body: IndexedStack(
         index: _tab,
         children: [
-          TasksPage(api: widget.api, user: widget.user, report: _about, changed: _reported, top: top, leading: leave),
+          TasksPage(
+            api: widget.api,
+            user: widget.user,
+            report: _about,
+            changed: _reported,
+            top: top,
+            leading: leave,
+            onWeek: () => setState(() => _tab = 2),
+          ),
+          SheetPage(api: widget.api, user: widget.user, report: _about, changed: _reported, top: top, leading: leave),
+          WeekPage(
+            api: widget.api,
+            user: widget.user,
+            report: _about,
+            changed: _reported,
+            top: top,
+            leading: leave,
+            onToday: () => setState(() => _tab = 0),
+          ),
           DogsPage(api: widget.api, user: widget.user, report: _about, changed: _reported, top: top, leading: leave),
         ],
       ),

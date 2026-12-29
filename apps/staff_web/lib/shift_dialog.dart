@@ -1,5 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
+
+import 'section.dart';
 
 /// replan：存好後馬上重排。
 typedef ShiftEdit = ({String start, String end, bool absent, bool replan});
@@ -13,17 +16,21 @@ Future<ShiftEdit?> editShift(
   required String day,
   required List<BoardRound> rounds,
   WorkShift? shift,
+  Map<int, String> taken = const {},
 }) => showDialog<ShiftEdit>(
   context: context,
-  builder: (_) => _ShiftDialog(who: who, day: day, rounds: rounds, shift: shift),
+  builder: (_) => _ShiftDialog(who: who, day: day, rounds: rounds, shift: shift, taken: taken),
 );
 
 class _ShiftDialog extends StatefulWidget {
-  const _ShiftDialog({required this.who, required this.day, required this.rounds, required this.shift});
+  const _ShiftDialog({required this.who, required this.day, required this.rounds, required this.shift, required this.taken});
   final Person who;
   final String day;
   final List<BoardRound> rounds;
   final WorkShift? shift;
+
+  /// 還沒開始、排給這位志工的輪次 id 和狗名。
+  final Map<int, String> taken;
 
   @override
   State<_ShiftDialog> createState() => _ShiftDialogState();
@@ -45,6 +52,10 @@ class _ShiftDialogState extends State<_ShiftDialog> {
         : fits.isEmpty
         ? '待不到完整的一輪，不會排給${widget.who.name}'
         : '可以帶${fits.map((r) => '第 ${r.time.seq} 輪').join('、')}';
+    final lost = [
+      for (final r in widget.rounds)
+        if (widget.taken[r.id] case final dog? when !_comes || !fits.contains(r)) '$dog（第 ${r.time.seq} 輪）',
+    ];
     return AlertDialog(
       title: Text('${widget.who.name}・${widget.day}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
       content: SizedBox(
@@ -54,14 +65,10 @@ class _ShiftDialogState extends State<_ShiftDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
           children: [
-            SegmentedButton<bool>(
-              style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48)),
-              segments: const [
-                ButtonSegment(value: true, label: Text('會來', style: TextStyle(fontSize: 16))),
-                ButtonSegment(value: false, label: Text('沒來', style: TextStyle(fontSize: 16))),
-              ],
-              selected: {_comes},
-              onSelectionChanged: (s) => setState(() => _comes = s.first),
+            Segmented<bool>(
+              value: _comes,
+              options: const {true: (null, '會來'), false: (null, '沒來')},
+              onChanged: (v) => setState(() => _comes = v),
             ),
             if (_comes)
               Row(
@@ -72,17 +79,19 @@ class _ShiftDialogState extends State<_ShiftDialog> {
                 ],
               ),
             NoticeBar(
-              icon: fits.isEmpty || !_comes ? Icons.event_busy_rounded : Icons.event_available_rounded,
+              icon: fits.isEmpty || !_comes ? CupertinoIcons.calendar_badge_minus : CupertinoIcons.calendar_badge_plus,
               color: fits.isEmpty || !_comes ? PawColors.lemon : PawColors.mint,
               text: result,
             ),
+            if (lost.isNotEmpty)
+              NoticeBar(icon: CupertinoIcons.exclamationmark_circle, color: PawColors.lemon, text: '${lost.join('、')}會沒人帶，重排後換人'),
             const Text('只存時段：狗的安排先不動。\n存好並重排：產生草稿，你發布後志工才看得到。', style: TextStyle(fontSize: 15, color: PawColors.muted)),
           ],
         ),
       ),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+          style: TextButton.styleFrom(minimumSize: const Size(64, 48), foregroundColor: PawColors.muted),
           onPressed: () => Navigator.pop(context),
           child: const Text('取消', style: TextStyle(fontSize: 16)),
         ),
@@ -99,13 +108,22 @@ class _ShiftDialogState extends State<_ShiftDialog> {
   void _done({required bool replan}) =>
       Navigator.pop(context, (start: clockOf(_start), end: clockOf(_end), absent: !_comes, replan: replan));
 
-  Widget _pick(String label, int value, int from, int to, void Function(int) set) => DropdownButtonFormField<int>(
+  Widget _pick(String label, int value, int from, int to, void Function(int) set) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 4,
+    children: [
+      Text(label, style: const TextStyle(fontSize: 14, color: PawColors.muted)),
+      _menu(label, value, from, to, set),
+    ],
+  );
+
+  Widget _menu(String label, int value, int from, int to, void Function(int) set) => DropdownButtonFormField<int>(
     key: ValueKey((label, value, from, to)),
     initialValue: value,
     isExpanded: true,
+    icon: const Icon(CupertinoIcons.chevron_up_chevron_down, size: 16, color: PawColors.muted),
+    borderRadius: BorderRadius.circular(12),
     decoration: InputDecoration(
-      labelText: label,
-      border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
     ),
     items: [
       for (final m in {for (var m = from; m <= to; m += _step) m - m % _step, value}.toList()..sort())

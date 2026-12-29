@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
 import 'home_page.dart';
+import 'photo_page.dart';
 import 'tasks_page.dart';
 
 class DogDetailPage extends StatefulWidget {
@@ -41,7 +42,7 @@ class _DogDetailPageState extends State<DogDetailPage> {
     }
   }
 
-  Future<void> _report({bool photo = false}) async {
+  Future<void> _report([PhotoOf? photo]) async {
     await widget.report(context, a, photo: photo);
     if (mounted) await _load(); // 剛說的話可能多了一條規則
   }
@@ -99,7 +100,7 @@ class _DogDetailPageState extends State<DogDetailPage> {
                         child: NoticeBar(icon: CupertinoIcons.wifi_slash, text: '現在讀不到完整規則，出門前請先問帶班者'),
                       ),
                     const SizedBox(height: 26),
-                    ReportButtons(a, onSpeak: _report, onPhoto: () => _report(photo: true)),
+                    ReportButtons(a, onSpeak: _report, onPhoto: _report),
                     if (paused != null) ...[const SizedBox(height: 22), const VetDisclaimer()],
                   ],
                 ),
@@ -117,22 +118,25 @@ class ReportButtons extends StatelessWidget {
   const ReportButtons(this.dog, {super.key, required this.onSpeak, required this.onPhoto});
   final Animal dog;
   final VoidCallback onSpeak;
-  final VoidCallback onPhoto;
+  final ValueChanged<PhotoOf> onPhoto;
 
   @override
   Widget build(BuildContext context) {
     final speak = _button(CupertinoIcons.mic_fill, '回報${dog.name}', onSpeak);
-    final photo = _button(CupertinoIcons.camera_fill, '拍便便', onPhoto);
+    final photos = [
+      _button(CupertinoIcons.camera_fill, '拍便便', () => onPhoto(PhotoOf.stool)),
+      _button(CupertinoIcons.bandage_fill, '拍傷口', () => onPhoto(PhotoOf.wound)),
+    ];
     // 字放大時上下排，才不會擠
-    return MediaQuery.textScalerOf(context).scale(1) > 1.2
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [speak, photo])
-        : Row(
-            spacing: 10,
-            children: [
-              Expanded(flex: 5, child: speak),
-              Expanded(flex: 4, child: photo),
-            ],
-          );
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        speak,
+        if (large) ...photos else Row(spacing: 10, children: [for (final p in photos) Expanded(child: p)]),
+      ],
+    );
   }
 
   static Widget _button(IconData icon, String label, VoidCallback onPressed) => FilledButton.icon(

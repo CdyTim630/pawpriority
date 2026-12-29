@@ -1,12 +1,13 @@
 {
-  "_note": "分級草案，未經獸醫核定。級別與時間取自 Ruys 等 2012 的檢傷分級；血便、血尿、小傷口的歸級與疑似傳染標記是團隊暫定。語言模型只能從 code 挑選，不能自己決定 level。",
+  "_note": "分級草案，未經獸醫核定。級別與時間取自 Ruys 等 2012 的檢傷分級；血便、血尿、小傷口的歸級與疑似傳染標記是團隊暫定。綠級原文是 120 分鐘，但收容所獸醫不是每天在，團隊改成排進下次看診（see_within_min 是 null，不算超時）；vet_visits 是示範用的看診時間，weekday 0 是星期一。語言模型只能從 code 挑選，不能自己決定 level。",
   "approved_by_vet": false,
   "levels": [
     {"level": "red", "label": "紅", "see_within_min": 0, "action": "emergency"},
     {"level": "orange", "label": "橙", "see_within_min": 15, "action": "emergency"},
     {"level": "yellow", "label": "黃", "see_within_min": 60, "action": "contact_vet_today"},
-    {"level": "green", "label": "綠", "see_within_min": 120, "action": "queue"}
+    {"level": "green", "label": "綠", "see_within_min": null, "action": "queue"}
   ],
+  "vet_visits": {"weekdays": [0, 1, 2, 3, 4], "start": "09:00", "end": "17:00"},
   "symptoms": [
     {"code": "breathing_difficulty", "label": "喘不過氣", "level": "red", "infectious": false},
     {"code": "seizure", "label": "抽搐中", "level": "red", "infectious": false},

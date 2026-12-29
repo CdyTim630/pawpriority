@@ -32,6 +32,7 @@ class EmergencyAlert {
       ackedBy = j['acked_by_name'] as String?,
       withdrawn = j['withdrawn'] as bool? ?? false,
       seeWithin = j['see_within_min'] as int? ?? 0,
+      nextVisit = j['next_visit'] as String?,
       seeBy = (j['see_by'] as String?)?.substring(11, 16),
       caseStatus = j['case_status'] as String? ?? 'waiting';
 
@@ -59,13 +60,18 @@ class EmergencyAlert {
   /// 分級表寫的時間；0 是馬上。
   final int seeWithin;
 
+  /// 獸醫調成綠級後：「排進星期一看診（1/11）」。
+  final String? nextVisit;
+
   /// 最晚幾點要看，「09:15」。
   final String? seeBy;
 
   /// 獸醫處理到哪裡；null 是結束了，不用再提醒。
   String? get progress => switch (caseStatus) {
     'waiting' =>
-      seeWithin == 0
+      nextVisit != null
+          ? '獸醫已$nextVisit'
+          : seeWithin == 0
           ? '已排進獸醫案件，要馬上看'
           : seeBy == null
           ? '已排進獸醫案件，要在 $seeWithin 分鐘內看'

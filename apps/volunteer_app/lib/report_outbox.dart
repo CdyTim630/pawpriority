@@ -16,7 +16,16 @@ String joinHeard(String before, String heard) => before.isEmpty ? heard : '$befo
 
 /// 沒連上時存在手機裡的一則回報。
 class SavedReport {
-  SavedReport({required this.clientId, required this.userId, required this.text, this.seconds, this.dogId, this.emergencyId, this.loose});
+  SavedReport({
+    required this.clientId,
+    required this.userId,
+    required this.text,
+    this.seconds,
+    this.dogId,
+    this.emergencyId,
+    this.loose,
+    this.wound,
+  });
 
   SavedReport.fromJson(Map<String, dynamic> j)
     : clientId = j['client_id'] as String,
@@ -26,12 +35,24 @@ class SavedReport {
       dogId = j['dog_id'] as int?,
       emergencyId = j['emergency_id'] as int?,
       loose = j['loose'] == null ? null : Loose.values.byName(j['loose'] as String),
+      wound = switch (j) {
+        {'part': final String part, 'size': final String size} => (
+          part: WoundPart.values.byName(part),
+          size: WoundSize.values.byName(size),
+        ),
+        _ => null,
+      },
       reportId = j['report_id'] as int?,
       problem = j['problem'] as String?;
 
   Map<String, Object?> toJson() => {
     'client_id': clientId, 'user_id': userId, 'text': text, 'seconds': seconds, 'dog_id': dogId, //
-    'emergency_id': emergencyId, 'loose': loose?.name, 'report_id': reportId, 'problem': problem,
+    'emergency_id': emergencyId,
+    'loose': loose?.name,
+    'part': wound?.part.name,
+    'size': wound?.size.name,
+    'report_id': reportId,
+    'problem': problem,
   };
 
   /// 重送都用同一個，後端才不會變成兩筆。
@@ -44,11 +65,16 @@ class SavedReport {
   final int? dogId;
   final int? emergencyId;
 
-  /// 便便照片的回答；null 是說話回報。
+  /// 便便照片的回答。
   final Loose? loose;
 
+  /// 傷口照片的部位和大小。兩個都是 null 就是說話回報。
+  final Wound? wound;
+
+  bool get _isPhoto => loose != null || wound != null;
+
   /// 還要留在手機裡的檔案。
-  String? get _file => loose != null && !delivered
+  String? get _file => _isPhoto && !delivered
       ? '$clientId.jpg'
       : seconds != null
       ? '$clientId.wav'
@@ -194,8 +220,8 @@ class ReportOutbox extends ChangeNotifier {
         await _save(); // 先記下文字再送，中斷後重送的內容才會一樣
         _tidy();
       }
-      if (r.loose case final loose?) {
-        await _sendPhoto(r, loose);
+      if (r._isPhoto) {
+        await _sendPhoto(r);
       } else if (r.problem == null) {
         r.reportId = await api.sendReport(r.userId, clientId: r.clientId, text: r.text, hintId: r.dogId, emergencyId: r.emergencyId);
       }
@@ -216,13 +242,15 @@ class ReportOutbox extends ChangeNotifier {
     if (r.delivered) await _askResult(r);
   }
 
-  Future<void> _sendPhoto(SavedReport r, Loose loose) async {
+  Future<void> _sendPhoto(SavedReport r) async {
     final photo = await store.file(r._file!);
     if (photo == null) {
       r.problem = '照片不見了，請再拍一張。';
       return;
     }
-    r.reportId = await api.sendStoolPhoto(r.userId, clientId: r.clientId, animalId: r.dogId!, loose: loose, photo: photo);
+    r.reportId = r.wound == null
+        ? await api.sendStoolPhoto(r.userId, clientId: r.clientId, animalId: r.dogId!, loose: r.loose!, photo: photo)
+        : await api.sendWoundPhoto(r.userId, clientId: r.clientId, animalId: r.dogId!, wound: r.wound!, photo: photo);
     _tidy();
   }
 

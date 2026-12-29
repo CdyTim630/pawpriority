@@ -132,11 +132,8 @@ class CareOut(BaseModel):
     notes: list[NoteOut]
 
 
-@router.get("/animals/{animal_id}/care")
-def care(animal_id: int, db: Db, _: CurrentUser) -> CareOut:
-    """帶這隻狗出門前要知道的事，只列已經生效的規則。所有人都能看。"""
-    if db.get(Animal, animal_id) is None:
-        raise HTTPException(404, "找不到這隻狗")
+def care_notes(db: Session, animal_id: int) -> list[NoteOut]:
+    """已經生效的規則，寫成帶牠時要注意的事。"""
     name = dict(db.execute(select(Animal.id, Animal.name)).all())
     notes = []
     q = select(Rule).where(Rule.status.in_(sch.EFFECTIVE), or_(Rule.animal_id == animal_id, Rule.with_id == animal_id)).order_by(Rule.id)
@@ -148,7 +145,15 @@ def care(animal_id: int, db: Db, _: CurrentUser) -> CareOut:
             notes.append(NoteOut(kind="avoid", text=f"不能和{name[r.with_id if mine else r.animal_id]}碰面"))
         else:
             notes.append(NoteOut(kind="together", text=f"要等{name[r.with_id]}先走，牠才肯跟上" if mine else f"要先走，讓{name[r.animal_id]}跟上"))
-    return CareOut(paused=pause_reasons(db).get(animal_id), notes=notes)
+    return notes
+
+
+@router.get("/animals/{animal_id}/care")
+def care(animal_id: int, db: Db, _: CurrentUser) -> CareOut:
+    """帶這隻狗出門前要知道的事，只列已經生效的規則。所有人都能看。"""
+    if db.get(Animal, animal_id) is None:
+        raise HTTPException(404, "找不到這隻狗")
+    return CareOut(paused=pause_reasons(db).get(animal_id), notes=care_notes(db, animal_id))
 
 
 @router.get("/animals/{animal_id}")

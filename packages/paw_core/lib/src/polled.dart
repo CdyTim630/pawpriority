@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
@@ -117,7 +118,7 @@ class LoadError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.wifi_off_rounded, size: 48, color: PawColors.muted),
+          const Icon(CupertinoIcons.wifi_slash, size: 48, color: PawColors.muted),
           const SizedBox(height: 12),
           Text('$error', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17)),
           const SizedBox(height: 20),

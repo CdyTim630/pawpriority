@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
@@ -106,22 +107,18 @@ class _BasisViewState extends State<_BasisView> with PageActions {
               runSpacing: 8,
               children: [
                 if (draft != null && live != null)
-                  SegmentedButton<bool>(
-                    style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48)),
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('目前班表', softWrap: false)),
-                      ButtonSegment(value: true, label: Text('草稿', softWrap: false)),
-                    ],
-                    selected: {b!.isDraft},
-                    onSelectionChanged: (s) => setState(() {
-                      _showDraft = s.first;
+                  Segmented<bool>(
+                    value: b!.isDraft,
+                    options: const {false: (null, '目前班表'), true: (null, '草稿')},
+                    onChanged: (v) => setState(() {
+                      _showDraft = v;
                       _order = null;
                     }),
                   ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
                   onPressed: widget.onBoard,
-                  icon: const Icon(Icons.calendar_month_rounded),
+                  icon: const Icon(CupertinoIcons.calendar),
                   label: Text(b?.isDraft ?? false ? '回班表發布' : '回班表', style: const TextStyle(fontSize: 16)),
                 ),
               ],
@@ -130,11 +127,11 @@ class _BasisViewState extends State<_BasisView> with PageActions {
         ),
         const SizedBox(height: 16),
         if (b == null)
-          const NoticeBar(icon: Icons.info_outline_rounded, color: PawColors.blue, text: '還沒有班表。先到「班表」按「排班」。')
+          const NoticeBar(icon: CupertinoIcons.info_circle, color: PawColors.blue, text: '還沒有班表。先到「班表」按「排班」。')
         else ...[
           if (b.changes.isNotEmpty) ...[
             NoticeBar(
-              icon: Icons.warning_amber_rounded,
+              icon: CupertinoIcons.exclamationmark_triangle,
               text: '排完之後又有新狀況，重排才會算進來\n${b.changes.join('\n')}',
               action: FilledButton(onPressed: busy ? null : _replan, child: const Text('重排')),
             ),
@@ -146,17 +143,15 @@ class _BasisViewState extends State<_BasisView> with PageActions {
           ],
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: SegmentedButton<_View>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48), textStyle: const TextStyle(fontSize: 16)),
-              segments: const [
-                ButtonSegment(value: _View.dogs, icon: Icon(Icons.pets_rounded), label: Text('一隻一隻看')),
-                ButtonSegment(value: _View.table, icon: Icon(Icons.table_chart_rounded), label: Text('一次看完')),
-                ButtonSegment(value: _View.relations, icon: Icon(Icons.hub_rounded), label: Text('關係與規則')),
-                ButtonSegment(value: _View.order, icon: Icon(Icons.low_priority_rounded), label: Text('先後順序')),
-              ],
-              selected: {_view},
-              onSelectionChanged: (s) => setState(() => _view = s.first),
+            child: Segmented<_View>(
+              value: _view,
+              options: const {
+                _View.dogs: (null, '一隻一隻看'),
+                _View.table: (null, '一次看完'),
+                _View.relations: (null, '關係與規則'),
+                _View.order: (null, '先後順序'),
+              },
+              onChanged: (v) => setState(() => _view = v),
             ),
           ),
           const SizedBox(height: 16),
@@ -194,9 +189,9 @@ class _BasisViewState extends State<_BasisView> with PageActions {
         hint: '來自志工的話和帶班者的設定。點一隻狗，只看牠的關係',
         child: Column(
           children: [
-            RelationGraph(dogs: b.dogs, rules: b.rules, selected: _dog, onSelect: _pick, center: _GraphNote(b)),
-            const SizedBox(height: 12),
             const _Legend(),
+            const SizedBox(height: 12),
+            RelationGraph(dogs: b.dogs, rules: b.rules, selected: _dog, onSelect: _pick, center: _GraphNote(b)),
           ],
         ),
       ),
@@ -260,13 +255,13 @@ class _Story extends StatelessWidget {
     final rule = pick(mine) ?? pick(told);
     final said = rule?.sources.first;
     final steps = [
-      (Icons.mic_rounded, Colors.white, '志工說', said == null ? '還沒有回報' : '「${said.quote}」', said?.userName ?? ''),
+      (CupertinoIcons.mic_fill, Colors.white, '志工說', said == null ? '還沒有回報' : '「${said.quote}」', said?.userName ?? ''),
       if (said?.imported ?? false) // 匯入的不是 AI 聽的，不能算成 AI 的功勞
-        (Icons.rule_rounded, Colors.white, '整理成規則', rule!.text, '先前匯入的，不是 AI 聽的')
+        (CupertinoIcons.checkmark_alt, Colors.white, '整理成規則', rule!.text, '先前匯入的，不是 AI 聽的')
       else
-        (Icons.auto_awesome_rounded, PawColors.lilac, 'AI 整理', rule?.text ?? '—', '只聽懂話，不排班'),
+        (CupertinoIcons.sparkles, PawColors.lilac, 'AI 整理', rule?.text ?? '—', '只聽懂話，不排班'),
       (
-        Icons.how_to_reg_rounded,
+        CupertinoIcons.person_crop_circle_badge_checkmark,
         PawColors.lemon,
         '人把關',
         rule == null
@@ -276,54 +271,62 @@ class _Story extends StatelessWidget {
             : '帶班者確認過',
         '要放寬，一定要人決定',
       ),
-      (Icons.calendar_month_rounded, PawColors.blue, '程式排班', rule == null ? '—' : _result(rule), '用算的，不是 AI 決定'),
-      (Icons.verified_rounded, PawColors.mint, '再檢查一次', rule == null ? '符合所有規則' : '有照這條排', '排完再核對一次'),
+      (CupertinoIcons.calendar, PawColors.blue, '程式排班', rule == null ? '—' : _result(rule), '用算的，不是 AI 決定'),
+      (CupertinoIcons.checkmark_seal_fill, PawColors.mint, '再檢查一次', rule == null ? '符合所有規則' : '有照這條排', '排完再核對一次'),
     ];
     final about = b.dogs.where((d) => d.id == (rule?.animalId == dog || rule?.withId == dog ? dog : rule?.animalId)).firstOrNull;
     final picked = b.dogs.where((d) => d.id == dog).firstOrNull;
     final strip = LayoutBuilder(
       builder: (_, box) {
-        final row = box.maxWidth >= 900;
-        final cards = [
-          for (final (i, (icon, color, title, value, sub)) in steps.indexed)
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(row && i > 0 ? 24 : 14, 12, 12, 12),
-              decoration: ShapeDecoration(
-                color: color,
-                shape: row
-                    ? _Arrow(first: i == 0, last: i == steps.length - 1)
-                    : const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
-              ),
+        final row = box.maxWidth >= 820;
+        final cells = [
+          for (final (i, (icon, _, title, value, sub)) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
                 children: [
                   Row(
                     spacing: 6,
                     children: [
-                      Icon(icon, size: 18),
+                      Icon(icon, size: 16, color: PawColors.primary),
                       Expanded(
-                        child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                        child: Text(
+                          '${i + 1}　$title',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: PawColors.muted),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(value, style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(sub, style: const TextStyle(fontSize: 13)),
+                  Text(value, style: const TextStyle(fontSize: 15, height: 1.35, fontWeight: FontWeight.w700)),
+                  Text(sub, style: const TextStyle(fontSize: 13, color: PawColors.muted)),
                 ],
               ),
             ),
         ];
-        return row
-            ? IntrinsicHeight(
-                child: Row(
+        return Container(
+          width: double.infinity,
+          decoration: cardDecoration,
+          child: row
+              ? IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, c) in cells.indexed) ...[
+                        if (i > 0) const VerticalDivider(width: 1, color: hairline),
+                        Expanded(child: c),
+                      ],
+                    ],
+                  ),
+                )
+              : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 2,
-                  children: [for (final c in cards) Expanded(child: c)],
+                  children: [
+                    for (final (i, c) in cells.indexed) ...[if (i > 0) const Divider(height: 1, color: hairline), c],
+                  ],
                 ),
-              )
-            : Column(spacing: 6, children: cards);
+        );
       },
     );
     return Column(
@@ -342,64 +345,6 @@ class _Story extends StatelessWidget {
       ],
     );
   }
-}
-
-/// 往右指的卡片，一張接一張。
-class _Arrow extends ShapeBorder {
-  const _Arrow({required this.first, required this.last});
-  final bool first;
-  final bool last;
-  static const _tip = 14.0;
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    const round = Radius.circular(16);
-    final right = last ? rect.right : rect.right + _tip - 2; // 尖端伸進下一張的缺口
-    final path = Path();
-    if (first) {
-      path
-        ..moveTo(rect.left + 16, rect.top)
-        ..lineTo(last ? right - 16 : rect.right - 2, rect.top);
-    } else {
-      path
-        ..moveTo(rect.left, rect.top)
-        ..lineTo(last ? right - 16 : rect.right - 2, rect.top);
-    }
-    if (last) {
-      path
-        ..arcToPoint(Offset(right, rect.top + 16), radius: round)
-        ..lineTo(right, rect.bottom - 16)
-        ..arcToPoint(Offset(right - 16, rect.bottom), radius: round);
-    } else {
-      path
-        ..lineTo(right, rect.center.dy)
-        ..lineTo(rect.right - 2, rect.bottom);
-    }
-    if (first) {
-      path
-        ..lineTo(rect.left + 16, rect.bottom)
-        ..arcToPoint(Offset(rect.left, rect.bottom - 16), radius: round)
-        ..lineTo(rect.left, rect.top + 16)
-        ..arcToPoint(Offset(rect.left + 16, rect.top), radius: round);
-    } else {
-      path
-        ..lineTo(rect.left, rect.bottom)
-        ..lineTo(rect.left + _tip, rect.center.dy);
-    }
-    return path..close();
-  }
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-
-  @override
-  ShapeBorder scale(double t) => this;
 }
 
 /// 左邊選狗，等最久的在最上面。
@@ -549,11 +494,11 @@ class _Legend extends StatelessWidget {
     runSpacing: 6,
     alignment: WrapAlignment.center,
     children: [
-      _Key(Icons.arrow_forward_rounded, PawColors.primary, '要陪，箭頭指向陪的狗'),
-      _Key(Icons.cancel_rounded, PawColors.amber, '不能碰面'),
-      _Key(Icons.more_horiz_rounded, PawColors.muted, '虛線：還沒確認'),
-      _Key(Icons.stars_rounded, PawColors.primary, '只有資深能帶'),
-      _Key(Icons.pause_circle_filled, PawColors.danger, '暫停出門'),
+      _Key(CupertinoIcons.arrow_right, PawColors.primary, '要陪，箭頭指向陪的狗'),
+      _Key(CupertinoIcons.xmark_circle_fill, PawColors.amber, '不能碰面'),
+      _Key(CupertinoIcons.ellipsis, PawColors.muted, '虛線：還沒確認'),
+      _Key(CupertinoIcons.star_circle_fill, PawColors.primary, '只有資深能帶'),
+      _Key(CupertinoIcons.pause_circle_fill, PawColors.danger, '暫停出門'),
     ],
   );
 }
@@ -685,7 +630,7 @@ class _DogWhy extends StatelessWidget {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.check_rounded, size: 20, color: PawColors.primary),
+                    child: Icon(CupertinoIcons.checkmark, size: 20, color: PawColors.primary),
                   ),
                   const SizedBox(width: 8),
                   Expanded(child: Text(s, style: const TextStyle(fontSize: 16, height: 1.4))),
@@ -717,7 +662,7 @@ class _DogWhy extends StatelessWidget {
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
             onPressed: onOpen,
-            icon: const Icon(Icons.badge_rounded),
+            icon: const Icon(CupertinoIcons.person_crop_rectangle),
             label: const Text('看身分卡', style: TextStyle(fontSize: 16)),
           ),
         ],
@@ -780,10 +725,9 @@ class _ChoicesState extends State<_Choices> {
         if (!many || _out == null || d.scheduled == _out) d,
     ];
     final out = b.dogs.where((d) => d.scheduled).length;
-    final longest = b.dogs.fold(1, (m, d) => d.waitDays > m ? d.waitDays : m);
     return Section(
       title: '每隻狗、每個時間，一次看完',
-      hint: stale ? '這是用原本順序排的結果，重排後才會更新' : '藍色是最後的安排，其他格寫的是為什麼沒排在那裡',
+      hint: stale ? '這是用原本順序排的結果，重排後才會更新' : '藍色是最後的安排。– 是那一輪人手滿了或已排過，滑過去看原因',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -814,11 +758,10 @@ class _ChoicesState extends State<_Choices> {
                   scrollDirection: Axis.horizontal,
                   child: SizedBox(
                     width: first + cell * b.rounds.length,
-                    child: Table(
-                      columnWidths: {0: FixedColumnWidth(first)},
-                      defaultColumnWidth: FixedColumnWidth(cell),
-                      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                      children: [
+                    child: _StickyHeader(
+                      first: first,
+                      cell: cell,
+                      rows: [
                         TableRow(
                           children: [
                             const SizedBox(),
@@ -861,22 +804,13 @@ class _ChoicesState extends State<_Choices> {
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
-                                          spacing: 3,
                                           children: [
                                             Text(
-                                              '${d.name}　${d.waitDays} 天',
+                                              d.name,
                                               maxLines: 1,
                                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                                             ),
-                                            ClipRRect(
-                                              borderRadius: BorderRadius.circular(9),
-                                              child: LinearProgressIndicator(
-                                                value: d.waitDays / longest,
-                                                minHeight: 6,
-                                                color: PawColors.sky,
-                                                backgroundColor: PawColors.canvas,
-                                              ),
-                                            ),
+                                            Text('等 ${d.waitDays} 天', style: const TextStyle(fontSize: 13, color: PawColors.muted)),
                                           ],
                                         ),
                                       ),
@@ -900,31 +834,30 @@ class _ChoicesState extends State<_Choices> {
   }
 
   Widget _cell(BasisCell c, BasisDog d) {
-    final chosen = c.userName != null, none = c.options == 0;
+    final chosen = c.userName != null;
+    final why = c.whyNot ?? '';
+    // 「人手滿了」「已排過」會鋪滿整張表，畫成橫線，特殊原因才寫字
+    final common = !chosen && !d.paused && (why.startsWith('一天出門一次') || why == '能帶牠的人都在帶別隻' || why.contains('在帶'));
+    if (common) {
+      return Tooltip(
+        message: why,
+        child: const SizedBox(height: 44, child: Center(child: Text('–', style: TextStyle(fontSize: 15, color: PawColors.muted)))),
+      );
+    }
     return Container(
       margin: const EdgeInsets.all(4),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       constraints: const BoxConstraints(minHeight: 42),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: chosen
-            ? PawColors.primary
-            : none
-            ? Colors.white
-            : PawColors.canvas,
-        borderRadius: BorderRadius.circular(12),
+        color: chosen ? PawColors.primary : null,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         chosen
             ? c.userName!
             : d.paused
             ? '暫停'
-            : (c.whyNot ?? '').startsWith('一天出門一次')
-            ? c.whyNot!
-                  .split('，')
-                  .last // 「已排 10:30」
-            : c.whyNot == '能帶牠的人都在帶別隻'
-            ? '人手滿了' // 整片重複時，短一點才看得到別的原因
             : c.whyNot ?? '',
         textAlign: TextAlign.center,
         style: TextStyle(
@@ -1004,13 +937,13 @@ class _Goals extends StatelessWidget {
                     tooltip: '往前',
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                     onPressed: busy || i == 0 ? null : () => _move(i, i - 1),
-                    icon: const Icon(Icons.arrow_upward_rounded),
+                    icon: const Icon(CupertinoIcons.arrow_up),
                   ),
                   IconButton(
                     tooltip: '往後',
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                     onPressed: busy || i == order.length - 1 ? null : () => _move(i, i + 1),
-                    icon: const Icon(Icons.arrow_downward_rounded),
+                    icon: const Icon(CupertinoIcons.arrow_down),
                   ),
                 ],
               ),
@@ -1067,7 +1000,7 @@ class _Musts extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.lock_rounded, size: 20, color: PawColors.primary),
+                const Icon(CupertinoIcons.lock_fill, size: 20, color: PawColors.primary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1148,5 +1081,35 @@ class _Technical extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// 欄頭留在上面，只有狗的列在下面捲。
+class _StickyHeader extends StatelessWidget {
+  const _StickyHeader({required this.first, required this.cell, required this.rows});
+  final double first;
+  final double cell;
+
+  /// 第一列是欄頭。
+  final List<TableRow> rows;
+
+  Widget _table(List<TableRow> children) => Table(
+    columnWidths: {0: FixedColumnWidth(first)},
+    defaultColumnWidth: FixedColumnWidth(cell),
+    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    children: children,
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _table(rows.sublist(0, 1)),
+      const Divider(height: 1, color: hairline),
+      ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height - 280).clamp(240, 900)),
+        child: SingleChildScrollView(primary: false, child: _table(rows.sublist(1))),
+      ),
+    ],
   );
 }

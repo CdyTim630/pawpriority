@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:paw_core/paw_core.dart';
 
 import 'actions.dart';
 import 'calendar.dart';
+import 'print_html.dart';
 import 'section.dart';
 import 'shift_dialog.dart';
 
@@ -42,6 +44,24 @@ class _BoardViewState extends State<_BoardView> with PageActions {
 
   int get _me => widget.user.id;
 
+  // 點去看排班依據再回來，檢視和日期還在
+  @override
+  void initState() {
+    super.initState();
+    if (PageStorage.maybeOf(context)?.readState(context, identifier: 'board-view') case (final CalendarRows rows, final String? day)) {
+      _rows = rows;
+      _day = day;
+    }
+  }
+
+  void _view({CalendarRows? rows, String? day}) {
+    setState(() {
+      _rows = rows ?? _rows;
+      _day = day ?? _day;
+    });
+    PageStorage.maybeOf(context)?.writeState(context, (_rows, _day), identifier: 'board-view');
+  }
+
   @override
   Future<void> reload() => widget.refresh();
 
@@ -51,6 +71,9 @@ class _BoardViewState extends State<_BoardView> with PageActions {
   }
 
   Future<void> _publish(int id) => run(() => widget.api.publish(_me, id), done: '已發布，志工會看到新的任務');
+
+  /// 今天的放風單，先印起來，沒網路時用手寫。
+  Future<void> _print() => run(() async => printHtml(await widget.api.printableSheet(_me)));
 
   Future<void> _answer(BoardQuestion q, String choice) => run(() => widget.api.reply(_me, q.id, choice));
 
@@ -65,6 +88,10 @@ class _BoardViewState extends State<_BoardView> with PageActions {
           if (r.time.date == date) r,
       ],
       shift: shift,
+      taken: {
+        for (final c in ((_showDraft ? b.draft : null) ?? b.published ?? b.draft)?.cells ?? const <PlanCell>[])
+          if (c.userId == who.id && b.rounds.any((r) => r.id == c.roundId && r.time.date == date && !r.locked)) c.roundId: c.animalName,
+      },
     );
     if (got == null || !mounted) return;
     Future<void> save() => widget.api.setShift(_me, who.id, date, start: got.start, end: got.end, absent: got.absent);
@@ -99,6 +126,7 @@ class _BoardViewState extends State<_BoardView> with PageActions {
     final shown = onDraft ? draft : b.published;
     return LayoutBuilder(
       builder: (context, box) => ListView(
+        key: const PageStorageKey('board'),
         padding: EdgeInsets.all(box.maxWidth >= 720 ? 28 : 16),
         children: [
           _header(b, onDraft, shown),
@@ -137,7 +165,7 @@ class _BoardViewState extends State<_BoardView> with PageActions {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: const BoxDecoration(color: Colors.white, borderRadius: pawRadius),
+      decoration: const BoxDecoration(color: Colors.white, borderRadius: webRadius),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -147,37 +175,19 @@ class _BoardViewState extends State<_BoardView> with PageActions {
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              SegmentedButton<CalendarRows>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48)),
-                segments: const [
-                  ButtonSegment(value: CalendarRows.people, icon: Icon(Icons.groups_rounded), label: Text('看志工', softWrap: false)),
-                  ButtonSegment(value: CalendarRows.dogs, icon: Icon(Icons.pets_rounded), label: Text('看狗', softWrap: false)),
-                ],
-                selected: {_rows},
-                onSelectionChanged: (s) => setState(() => _rows = s.first),
+              Segmented<CalendarRows>(
+                value: _rows,
+                options: const {CalendarRows.people: (CupertinoIcons.person_2_fill, '看志工'), CalendarRows.dogs: (CupertinoIcons.paw, '看狗')},
+                onChanged: (v) => _view(rows: v),
               ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48)),
-                  segments: [
-                    for (final d in days)
-                      ButtonSegment(
-                        value: d,
-                        label: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: narrow ? 2 : 10),
-                          child: Text(
-                            '${narrow ? dayLabel(d, b.now).split(' ').first : dayLabel(d, b.now)}・${count(d)}',
-                            softWrap: false,
-                            overflow: TextOverflow.visible,
-                          ),
-                        ),
-                      ),
-                  ],
-                  selected: {day},
-                  onSelectionChanged: (s) => setState(() => _day = s.first),
+                child: Segmented<String>(
+                  value: day,
+                  options: {
+                    for (final d in days) d: (null, '${narrow ? dayLabel(d, b.now).split(' ').first : dayLabel(d, b.now)}・${count(d)}'),
+                  },
+                  onChanged: (v) => _view(day: v),
                 ),
               ),
             ],
@@ -185,7 +195,7 @@ class _BoardViewState extends State<_BoardView> with PageActions {
           const SizedBox(height: 10),
           Text(
             _rows == CalendarRows.people
-                ? '藍色長條是到班時段，點一下可以改；狗只會排在時段裡'
+                ? '淺藍色是到班時段：點一下可以改，用滑鼠拖它或拖上下緣也可以；狗只會排在時段裡'
                 : '${b.dogs.length > ScheduleCalendar.manyDogs ? '只列這天出門的狗，' : ''}等最久的在最上面；點一格看為什麼這樣排',
             style: const TextStyle(fontSize: 15, color: PawColors.muted),
           ),
@@ -199,9 +209,9 @@ class _BoardViewState extends State<_BoardView> with PageActions {
   Widget _corridor(Board b, CorridorStep c, bool onDraft) {
     final r = b.rounds.firstWhere((r) => r.id == c.roundId);
     return c.cleared
-        ? NoticeBar(icon: Icons.check_circle_rounded, color: PawColors.mint, text: '${c.firstName}已回籠，走道已清')
+        ? NoticeBar(icon: CupertinoIcons.checkmark_circle_fill, color: PawColors.mint, text: '${c.firstName}已回籠，走道已清')
         : NoticeBar(
-            icon: Icons.hourglass_top_rounded,
+            icon: CupertinoIcons.hourglass,
             text: '${dayLabel(r.time.date, b.now)}換輪時：${c.firstName}回籠、走道清空後，第 ${r.time.seq + 1} 輪的${c.secondName}才能出籠',
             action: busy || onDraft ? null : FilledButton(onPressed: () => _clear(c, r), child: const Text('已清走道')),
           );
@@ -220,21 +230,24 @@ class _BoardViewState extends State<_BoardView> with PageActions {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (b.draft != null && b.published != null)
-            SegmentedButton<bool>(
-              style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48)),
-              segments: const [
-                ButtonSegment(value: false, label: Text('目前班表', softWrap: false)),
-                ButtonSegment(value: true, label: Text('草稿', softWrap: false)),
-              ],
-              selected: {onDraft},
-              onSelectionChanged: (s) => setState(() => _showDraft = s.first),
+            Segmented<bool>(
+              value: onDraft,
+              options: const {false: (null, '目前班表'), true: (null, '草稿')},
+              onChanged: (v) => setState(() => _showDraft = v),
             ),
           if (b.draft != null || b.published != null)
             TextButton.icon(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => widget.onBasis(null),
-              icon: const Icon(Icons.hub_rounded),
+              icon: const Icon(CupertinoIcons.circle_grid_hex),
               label: const Text('為什麼這樣排', style: TextStyle(fontSize: 16)),
+            ),
+          if (b.published != null)
+            TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: busy ? null : _print,
+              icon: const Icon(CupertinoIcons.printer),
+              label: const Text('列印放風單', style: TextStyle(fontSize: 16)),
             ),
           // 下面的提醒已經有「重排」時，這裡不重複
           if (shown == null || (shown.violations.isEmpty && shown.changes.isEmpty))
@@ -243,7 +256,7 @@ class _BoardViewState extends State<_BoardView> with PageActions {
               onPressed: busy ? null : _replan,
               icon: busy
                   ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.autorenew_rounded),
+                  : const Icon(CupertinoIcons.arrow_2_circlepath),
               label: Text(b.published == null && b.draft == null ? '排班' : '重排', style: const TextStyle(fontSize: 16)),
             ),
         ],
@@ -254,20 +267,27 @@ class _BoardViewState extends State<_BoardView> with PageActions {
   /// 現在是什麼狀況、下一步按哪裡。
   Widget _status(Board b, bool onDraft) {
     final shown = onDraft ? b.draft : b.published;
-    if (shown == null) return const NoticeBar(icon: Icons.info_outline_rounded, color: PawColors.blue, text: '還沒有班表，請按「排班」。');
+    if (shown == null) return const NoticeBar(icon: CupertinoIcons.info_circle, color: PawColors.blue, text: '還沒有班表，請按「排班」。');
     final replan = FilledButton(onPressed: busy ? null : _replan, child: const Text('重排'));
     if (shown.violations.isNotEmpty) {
       return NoticeBar(
-        icon: Icons.warning_amber_rounded,
+        icon: CupertinoIcons.exclamationmark_triangle,
         text: '${onDraft ? '狀況變了，這份草稿不能發布' : '班表需要重排'}\n${shown.violations.join('\n')}',
         action: replan,
       );
     }
     if (shown.changes.isNotEmpty) {
-      return NoticeBar(icon: Icons.update_rounded, text: '排完之後有新狀況，重排才會算進來\n${shown.changes.join('\n')}', action: replan);
+      return NoticeBar(icon: CupertinoIcons.clock, text: '排完之後有新狀況，重排才會算進來\n${shown.changes.join('\n')}', action: replan);
     }
     if (onDraft) return _DraftCard(b, onPublish: busy ? null : () => _publish(shown.id), onDog: widget.onBasis);
-    return NoticeBar(icon: Icons.check_circle_rounded, color: PawColors.mint, text: '已發布，志工看到的就是這份。符合所有規則。\n${_tally(b, shown)}');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        const Icon(CupertinoIcons.checkmark_circle_fill, size: 20, color: Color(0xFF248A3D)),
+        Expanded(child: Text('已發布，志工看到的就是這份。符合所有規則。${_tally(b, shown)}', style: const TextStyle(fontSize: 16))),
+      ],
+    );
   }
 }
 
@@ -348,7 +368,7 @@ class _DraftCard extends StatelessWidget {
         : '草稿：${changes.length} 隻有變動${stay == 0 ? '' : '，其中 $stay 隻改成不出門'}';
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: const BoxDecoration(color: PawColors.blue, borderRadius: pawRadius),
+      decoration: const BoxDecoration(color: PawColors.blue, borderRadius: webRadius),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
@@ -356,7 +376,7 @@ class _DraftCard extends StatelessWidget {
           Row(
             spacing: 12,
             children: [
-              const Icon(Icons.edit_calendar_rounded, size: 24),
+              const Icon(CupertinoIcons.calendar_badge_plus, size: 24),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -493,11 +513,11 @@ class _AskCard extends StatelessWidget {
         : '已經問${q.askedName}，等回答。';
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: const BoxDecoration(color: PawColors.lilac, borderRadius: pawRadius),
+      decoration: const BoxDecoration(color: PawColors.lilac, borderRadius: webRadius),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.contact_support_rounded, size: 26),
+          const Icon(CupertinoIcons.question_circle_fill, size: 26),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

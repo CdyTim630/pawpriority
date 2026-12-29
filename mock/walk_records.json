@@ -1,0 +1,16 @@
+{
+  "_note": "每隻狗上一次的放風單，虛構，用來和這次比較。日期就是 animals.json 的 last_walk。黑妞剛入所，還沒有放風單。",
+  "walk_records": [
+    {"animal_id": 1, "user_id": 4, "out": "10:30", "back": "11:05", "values": {"area": "path", "willing": "coax", "leash": "steady", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 2, "user_id": 3, "out": "09:35", "back": "10:10", "values": {"area": "lawn", "willing": "eager", "leash": "steady", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 3, "user_id": 2, "out": "09:30", "back": "10:05", "values": {"area": "lawn", "willing": "eager", "leash": "lunge", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 4, "user_id": 4, "out": "10:30", "back": "11:00", "values": {"area": "yard", "willing": "coax", "leash": "steady", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 5, "user_id": 6, "out": "15:00", "back": "15:35", "values": {"area": "lawn", "willing": "eager", "leash": "pull", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 6, "user_id": 4, "out": "10:35", "back": "11:05", "values": {"area": "lawn", "willing": "coax", "leash": "steady", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 7, "user_id": 3, "out": "10:30", "back": "11:10", "values": {"area": "yard", "willing": "eager", "leash": "steady", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 8, "user_id": 6, "out": "14:05", "back": "14:35", "values": {"area": "lawn", "willing": "eager", "leash": "steady", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 9, "user_id": 6, "out": "14:00", "back": "14:40", "values": {"area": "path", "willing": "eager", "leash": "pull", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 10, "user_id": 2, "out": "10:30", "back": "11:00", "values": {"area": "lawn", "willing": "eager", "leash": "steady", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}},
+    {"animal_id": 12, "user_id": 2, "out": "09:30", "back": "10:10", "values": {"area": "yard", "willing": "eager", "leash": "lunge", "dogs": "fine", "treat": "eaten", "stool": "normal", "urine": "normal", "looks": "ok"}}
+  ]
+}

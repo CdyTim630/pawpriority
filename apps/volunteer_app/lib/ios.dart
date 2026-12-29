@@ -263,7 +263,8 @@ class PawTabBar extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Expanded(child: _item(0, CupertinoIcons.list_bullet, '我的任務')),
+                    Expanded(child: _item(0, CupertinoIcons.checkmark_circle, '任務', on: CupertinoIcons.checkmark_circle_fill)),
+                    Expanded(child: _item(1, CupertinoIcons.doc_text, '放風單', on: CupertinoIcons.doc_text_fill)),
                     Expanded(
                       child: Semantics(
                         button: true,
@@ -278,13 +279,17 @@ class PawTabBar extends StatelessWidget {
                             child: Text(
                               '說話回報',
                               textAlign: TextAlign.center,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.visible,
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: PawColors.muted),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    Expanded(child: _item(1, CupertinoIcons.paw, '狗狗', on: CupertinoIcons.paw_solid)),
+                    Expanded(child: _item(2, CupertinoIcons.calendar, '班表')),
+                    Expanded(child: _item(3, CupertinoIcons.paw, '狗狗', on: CupertinoIcons.paw_solid)),
                   ],
                 ),
               ),
@@ -317,6 +322,8 @@ class PawTabBar extends StatelessWidget {
             Icon(selected ? on ?? icon : icon, size: 25, color: color),
             Text(
               label,
+              maxLines: 1,
+              softWrap: false,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color),
             ),
           ],
